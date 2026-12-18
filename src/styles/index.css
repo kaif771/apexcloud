@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+    background-color: #071426;
+    color: #f8f5ed;
+    overflow-x: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: rgba(7, 20, 38, 0.85);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(216, 183, 106, 0.28);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(216, 183, 106, 0.48);
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-[#10233F]/75 backdrop-blur-xl border border-champagne-400/20 shadow-glass;
+  }
+
+  .glass-panel-elevated {
+    @apply bg-[#10233F]/90 backdrop-blur-xl border border-champagne-400/30 shadow-gold;
+  }
+
+  .command-panel {
+    @apply bg-[#091A32]/85 backdrop-blur-xl border border-slate-400/15 shadow-glass;
+  }
+
+  .gold-border-glow {
+    box-shadow:
+      0 0 0 1px rgba(216, 183, 106, 0.24),
+      0 0 26px -6px rgba(216, 183, 106, 0.2);
+  }
+
+  .text-gold-gradient {
+    background: linear-gradient(135deg, #f8f5ed 0%, #d8b76a 48%, #f1dfaf 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
