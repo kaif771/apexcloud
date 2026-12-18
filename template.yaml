@@ -1,0 +1,115 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Secret Santa, Sorted — Serverless AWS backend (API Gateway + Lambda + DynamoDB)
+  for Build for Winter, Run It on AWS Hackathon.
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 256
+    Runtime: nodejs20.x
+    Architectures:
+      - x86_64
+
+Resources:
+  SecretSantaHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - '*'
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - x-organizer-key
+
+  GroupsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: code
+          AttributeType: S
+      KeySchema:
+        - AttributeName: code
+          KeyType: HASH
+
+  SecretSantaApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: backend/
+      Handler: src/handler.handler
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref GroupsTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref GroupsTable
+      Events:
+        HealthCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /health
+            Method: GET
+        CreateGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups
+            Method: POST
+        GetGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}
+            Method: GET
+        UpdateGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}
+            Method: PUT
+        RunDraw:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/draw
+            Method: POST
+        MarkDropout:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/participants/{id}/dropout
+            Method: POST
+        RevealMatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /reveal
+            Method: POST
+        UpdateWishlist:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /reveal/wishlist
+            Method: PUT
+        UpdateGiftStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /reveal/gift-status
+            Method: PUT
+
+Outputs:
+  ApiEndpoint:
+    Description: HTTP API endpoint URL (use as VITE_API_URL in frontend)
+    Value: !Sub 'https://${SecretSantaHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  GroupsTableName:
+    Description: DynamoDB table storing sealed exchange groups
+    Value: !Ref GroupsTable
