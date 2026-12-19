@@ -1,14 +1,34 @@
 import crypto from 'node:crypto';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import {
   generateValidDraw,
   repairDrawAfterDropout,
   sanitizeGroupForOrganizer,
 } from './solver.mjs';
+import { aggregateIndiaCityStats } from './services/indiaAnalyticsService.mjs';
+import { BedrockServiceError } from './services/bedrockService.mjs';
+import { orchestrateGiftGenie } from './services/giftGenieOrchestrator.mjs';
+import { validateGiftGenieRequest } from './validators/giftGenieValidator.mjs';
 
 const TABLE_NAME = process.env.TABLE_NAME || 'SecretSantaGroups';
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const genieRateBucket = new Map();
+const GENIE_RATE_LIMIT_WINDOW_MS = 60_000;
+const GENIE_RATE_LIMIT_MAX = 6;
+
+function checkGenieRateLimit(key) {
+  const now = Date.now();
+  const timestamps = (genieRateBucket.get(key) || []).filter(
+    (t) => now - t < GENIE_RATE_LIMIT_WINDOW_MS,
+  );
+  if (timestamps.length >= GENIE_RATE_LIMIT_MAX) {
+    return false;
+  }
+  timestamps.push(now);
+  genieRateBucket.set(key, timestamps);
+  return true;
+}
 
 function json(statusCode, body) {
   return {
@@ -132,6 +152,35 @@ export async function handler(event) {
       runtime: 'aws-lambda',
       table: TABLE_NAME,
     });
+  }
+
+  // Read-only server-side city aggregation for 3D India Christmas Network
+  if (method === 'GET' && path === '/analytics/india-cities') {
+    const groups = [];
+    let lastEvaluatedKey;
+    do {
+      const scanRes = await ddb.send(
+        new ScanCommand({
+          TableName: TABLE_NAME,
+          ProjectionExpression: 'code, #n, #s, participants, drawnAt',
+          ExpressionAttributeNames: { '#n': 'name', '#s': 'status' },
+          ExclusiveStartKey: lastEvaluatedKey,
+        }),
+      );
+      if (Array.isArray(scanRes.Items)) {
+        groups.push(...scanRes.Items);
+      }
+      lastEvaluatedKey = scanRes.LastEvaluatedKey;
+    } while (lastEvaluatedKey);
+
+    return json(200, {
+      source: 'aws-dynamodb-aggregated',
+      ...aggregateIndiaCityStats(groups),
+    });
+  }
+
+  if (event.body && String(event.body).length > 16384) {
+    return json(413, { error: 'Request payload too large.', code: 'PAYLOAD_TOO_LARGE' });
   }
 
   const body = parseBody(event);
@@ -339,6 +388,92 @@ export async function handler(event) {
       };
       await saveGroup(group);
       return json(200, buildRevealView(group, group.participants[idx]));
+    }
+  }
+
+  // Multi-Agent Gift Genie endpoint (additive)
+  if (method === 'POST' && path === '/gift-genie/recommendations') {
+    const reqCheck = validateGiftGenieRequest(body);
+    if (!reqCheck.ok) {
+      return json(reqCheck.statusCode, { error: reqCheck.error, code: reqCheck.code });
+    }
+
+    const { eventCode, participantToken, additionalInstructions } = reqCheck.value;
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(`${eventCode}:${participantToken}`)
+      .digest('hex')
+      .slice(0, 16);
+
+    if (!checkGenieRateLimit(tokenHash)) {
+      return json(429, {
+        error: 'Too many Gift Genie requests. Please wait a minute before trying again.',
+        code: 'RATE_LIMITED',
+      });
+    }
+
+    const group = await getGroup(eventCode);
+    if (!group) {
+      return json(404, { error: `Group ${eventCode} not found.`, code: 'GROUP_NOT_FOUND' });
+    }
+
+    const participant = (group.participants || []).find(
+      (p) => String(p.token || '').trim().toUpperCase() === participantToken,
+    );
+    if (!participant || participant.status === 'dropped') {
+      return json(403, {
+        error: 'Participant is not authorized for this exchange.',
+        code: 'UNAUTHORIZED_PARTICIPANT',
+      });
+    }
+
+    if (group.status !== 'drawn') {
+      return json(422, {
+        error: 'Matching draw has not been completed for this exchange yet.',
+        code: 'DRAW_NOT_READY',
+      });
+    }
+
+    const assignment = (group.assignments || []).find(
+      (a) => a.giverId === participant.id,
+    );
+    const recipient = assignment
+      ? (group.participants || []).find((p) => p.id === assignment.recipientId)
+      : null;
+
+    if (!recipient) {
+      return json(404, {
+        error: 'Authorized recipient assignment could not be found.',
+        code: 'ASSIGNMENT_NOT_FOUND',
+      });
+    }
+
+    try {
+      const result = await orchestrateGiftGenie({
+        eventCode: group.code,
+        budgetMax: group.budgetMax,
+        currency: group.currency,
+        recipientSignals: {
+          wishlist: recipient.wishlist || [],
+          shippingNote: recipient.shippingNote || '',
+          interests: Array.isArray(recipient.interests) ? recipient.interests : [],
+          hobbies: Array.isArray(recipient.hobbies) ? recipient.hobbies : [],
+          giftPreferences: Array.isArray(recipient.giftPreferences)
+            ? recipient.giftPreferences
+            : [],
+        },
+        additionalInstructions,
+      });
+
+      return json(200, result);
+    } catch (err) {
+      if (err instanceof BedrockServiceError) {
+        return json(err.statusCode, { error: err.message, code: err.code });
+      }
+      return json(503, {
+        error: 'Gift Genie AI is currently unavailable. Please try again later.',
+        code: 'BEDROCK_UNAVAILABLE',
+      });
     }
   }
 

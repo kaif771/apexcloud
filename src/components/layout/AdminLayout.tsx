@@ -17,7 +17,7 @@ import { useExchangeState } from '@/hooks/useExchangeState';
 
 const ADMIN_NAV: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: Command },
-  { label: 'World Map', to: '/admin/map', icon: Globe2 },
+  { label: 'India Network', to: '/admin/map', icon: Globe2 },
   { label: 'Events', to: '/admin/events', icon: CalendarDays },
   { label: 'Participants', to: '/admin/participants', icon: Users },
   { label: 'Draw & Rules', to: '/admin/live-draw', icon: ServerCog },
@@ -30,8 +30,8 @@ const ADMIN_TITLES: Record<string, { title: string; subtitle: string }> = {
     subtitle: 'Event overview, participant counts, wishlist progress & matching status',
   },
   '/admin/map': {
-    title: '3D World Globe',
-    subtitle: 'City-clustered mock participant observatory',
+    title: '3D India Christmas Network',
+    subtitle: 'Geographical India state map & aggregated exchange activity',
   },
   '/admin/events': {
     title: 'Events',

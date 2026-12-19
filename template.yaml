@@ -12,10 +12,35 @@ Globals:
     Architectures:
       - x86_64
 
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: ''
+    Description: Amazon Bedrock foundation model ID for Santa's Gift Intelligence Network
+  BedrockRegion:
+    Type: String
+    Default: ''
+    Description: AWS Region where the configured Bedrock foundation model is enabled
+  GiftGenieEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: Explicitly enable Amazon Bedrock Gift Genie calls after verifying model availability
+  GiftGenieMaxTokens:
+    Type: Number
+    Default: 900
+    MinValue: 256
+    MaxValue: 2048
+
 Resources:
   SecretSantaHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
       CorsConfiguration:
         AllowOrigins:
           - '*'
@@ -44,12 +69,23 @@ Resources:
     Properties:
       CodeUri: backend/
       Handler: src/handler.handler
+      Timeout: 45
       Environment:
         Variables:
           TABLE_NAME: !Ref GroupsTable
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_REGION: !Ref BedrockRegion
+          GIFT_GENIE_MAX_TOKENS: !Ref GiftGenieMaxTokens
+          GIFT_GENIE_ENABLED: !Ref GiftGenieEnabled
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref GroupsTable
+        - Statement:
+            - Sid: BedrockGiftGenieInvokeModel
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: !Sub 'arn:aws:bedrock:${BedrockRegion}::foundation-model/${BedrockModelId}'
       Events:
         HealthCheck:
           Type: HttpApi
@@ -105,6 +141,18 @@ Resources:
             ApiId: !Ref SecretSantaHttpApi
             Path: /reveal/gift-status
             Method: PUT
+        GiftGenieRecommendations:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /gift-genie/recommendations
+            Method: POST
+        IndiaCityAnalytics:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /analytics/india-cities
+            Method: GET
 
 Outputs:
   ApiEndpoint:

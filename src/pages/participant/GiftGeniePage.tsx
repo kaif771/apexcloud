@@ -1,362 +1,540 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bot, Check, PlusCircle, Send, Sparkles, Wand2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Brain,
+  CheckCircle2,
+  Gift,
+  Heart,
+  Info,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { WinterPanel } from '@/components/common/WinterPanel';
+import { DEMO_GROUP_CODE } from '@/core/demoSeed';
 import { useExchangeState } from '@/hooks/useExchangeState';
 import { useToast } from '@/hooks/useToast';
-import { aiService } from '@/services/aiService';
-import { GiftGenieMessage, GiftSuggestion, WishlistCategory } from '@/types';
-import { formatCurrency } from '@/utils/formatters';
+import { IS_LIVE_AWS } from '@/services/exchangeClient';
+import {
+  buildDemoFallbackPreview,
+  GenieStageId,
+  GiftGenieApiError,
+  GiftGenieApiResponse,
+  GiftGenieRecommendation,
+  loadSavedGenieFavorites,
+  requestGiftGenieRecommendations,
+  SavedGenieFavorite,
+  toggleSavedGenieFavorite,
+} from '@/services/giftGenieClient';
 
-const CATEGORIES: Array<WishlistCategory | 'Any'> = [
-  'Any',
-  'Cozy & Warm',
-  'Books & Culture',
-  'Tech & Desk',
-  'Artisan Food',
-  'Wellness',
-  'Experiences',
+interface AgentStageMeta {
+  id: GenieStageId;
+  agentLabel: string;
+  title: string;
+  statusText: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const AGENT_STAGES: AgentStageMeta[] = [
+  {
+    id: 'recipient_intelligence',
+    agentLabel: 'Agent 1 · Recipient Intelligence',
+    title: 'Recipient Analyst',
+    statusText: 'Understanding recipient preferences...',
+    icon: Brain,
+  },
+  {
+    id: 'creative_curator',
+    agentLabel: 'Agent 2 · Creative Gift Curator',
+    title: 'Idea Curator',
+    statusText: 'Exploring creative gift ideas...',
+    icon: Sparkles,
+  },
+  {
+    id: 'budget_safety_auditor',
+    agentLabel: 'Agent 3 · Budget & Safety Auditor',
+    title: 'Budget & Safety Guard',
+    statusText: 'Checking budget and suitability...',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'santa_recommendation',
+    agentLabel: 'Agent 4 · Santa Recommendation Agent',
+    title: 'Santa Concierge',
+    statusText: 'Preparing your final recommendations...',
+    icon: Gift,
+  },
 ];
 
 export const GiftGeniePage: React.FC = () => {
-  const {
-    missions,
-    recipientProfile,
-    completeMission,
-    addWishlistItem,
-  } = useExchangeState();
+  const { missions, completeMission } = useExchangeState();
   const { showToast } = useToast();
 
-  const [budget, setBudget] = useState<number>(50);
-  const [interests, setInterests] = useState(recipientProfile.interests.join(', '));
-  const [category, setCategory] = useState<WishlistCategory | 'Any'>('Any');
-  const [prompt, setPrompt] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
-  const [selectedIdeaId, setSelectedIdeaId] = useState<string | null>(null);
+  const [eventCode, setEventCode] = useState<string>(DEMO_GROUP_CODE);
+  const [participantToken, setParticipantToken] = useState<string>('');
+  const [additionalInstructions, setAdditionalInstructions] = useState<string>('');
+  const [loading, setLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [result, setResult] = useState<GiftGenieApiResponse | null>(null);
+  const [favorites, setFavorites] = useState<SavedGenieFavorite[]>(() =>
+    loadSavedGenieFavorites(),
+  );
 
-  const [conversation, setConversation] = useState<GiftGenieMessage[]>([
-    {
-      id: 'genie-welcome',
-      sender: 'genie',
-      timestamp: 'Now',
-      isMockAiNotice: true,
-      text: `Hello! I’m Gift Genie — your holiday ideation concierge. (Frontend prototype using simulated mock recommendations; no live AI model is connected yet.) I’ve preloaded ${recipientProfile.codename}’s preference summary on the left so you can generate thoughtful gift ideas in seconds.`,
-    },
-  ]);
+  const favoriteNames = useMemo(
+    () => new Set(favorites.map((f) => f.gift_name.toLowerCase())),
+    [favorites],
+  );
 
-  const handleAskGenie = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const userPrompt =
-      prompt.trim() || `Suggest thoughtful gifts around $${budget} for ${interests}`;
-
-    const userMsg: GiftGenieMessage = {
-      id: `u-${Date.now()}`,
-      sender: 'user',
-      text: `${userPrompt} (Budget: ~$${budget} · Category: ${category})`,
-      timestamp: 'Just now',
-    };
-
-    setConversation((prev) => [...prev, userMsg]);
-    setPrompt('');
+  const handleGenerate = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     setLoading(true);
+    setErrorMessage(null);
+    setErrorCode(null);
 
     try {
-      const response = await aiService.askGiftGenie({
-        prompt: userPrompt,
-        budget,
-        interests,
-        category,
+      const response = await requestGiftGenieRecommendations({
+        eventCode,
+        participantToken,
+        additionalInstructions,
       });
+      setResult(response);
 
-      const genieMsg: GiftGenieMessage = {
-        id: `g-${Date.now()}`,
-        sender: 'genie',
-        text: response.replyText,
-        suggestions: response.suggestions,
-        timestamp: 'Just now',
-        isMockAiNotice: true,
-      };
-      setConversation((prev) => [...prev, genieMsg]);
+      const mission3 = missions.find((m) => m.id === 'msn-03');
+      if (mission3 && mission3.status !== 'completed') {
+        completeMission('msn-03');
+      }
+      showToast(
+        'Gift Intelligence Complete',
+        'Santa’s 4-agent network prepared 3 budget-checked recommendations.',
+      );
+    } catch (err) {
+      setResult(null);
+      if (err instanceof GiftGenieApiError) {
+        setErrorCode(err.code);
+        setErrorMessage(err.message);
+      } else {
+        setErrorCode('BEDROCK_UNAVAILABLE');
+        setErrorMessage('Gift Genie AI is currently unavailable. Please try again later.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSelectIdeaForMission = (sug: GiftSuggestion) => {
-    setSelectedIdeaId(sug.id);
-    const mission3 = missions.find((m) => m.id === 'msn-03');
-    if (mission3 && mission3.status !== 'completed') {
-      completeMission('msn-03');
-      showToast(
-        'Mission 3 Completed!',
-        `Selected "${sug.title}" as your surprise gift direction.`,
-      );
+  const handleLoadDemoFallback = () => {
+    setErrorMessage(null);
+    setErrorCode(null);
+    setResult(buildDemoFallbackPreview(eventCode, 50, 'USD'));
+    showToast(
+      'Demo Preview Loaded',
+      'Showing clearly labeled DEMO DATA cards (not real Amazon Bedrock AI output).',
+    );
+  };
+
+  const handleToggleFavorite = (rec: GiftGenieRecommendation) => {
+    const source = result?.source ?? 'demo-fallback';
+    const next = toggleSavedGenieFavorite(rec, eventCode, source);
+    setFavorites(next);
+
+    const isNowSaved = next.some(
+      (f) => f.gift_name.toLowerCase() === rec.gift_name.toLowerCase(),
+    );
+    if (isNowSaved) {
+      const mission3 = missions.find((m) => m.id === 'msn-03');
+      if (mission3 && mission3.status !== 'completed') {
+        completeMission('msn-03');
+      }
+      showToast('Saved to Favourites', `"${rec.gift_name}" added to your saved gift ideas.`);
     } else {
-      showToast('Idea Selected', `"${sug.title}" marked as your top surprise candidate.`);
+      showToast('Removed Favourite', `"${rec.gift_name}" removed from favourites.`);
     }
   };
 
-  const handleSaveToWishlist = (sug: GiftSuggestion) => {
-    addWishlistItem({
-      title: sug.title,
-      description: sug.reason,
-      estimatedPrice: sug.estimatedPrice,
-      category: sug.category,
-      priority: 'medium',
-      notes: 'Saved from Gift Genie (Mock Prototype)',
-    });
-    setSavedIds((prev) => ({ ...prev, [sug.id]: true }));
-    showToast('Added to Wishlist', `"${sug.title}" saved to your personal wishlist.`);
-  };
-
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* Left Recipient Summary & Inputs */}
-      <aside className="space-y-4 lg:col-span-4">
-        <div className="glass-panel rounded-3xl p-5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-champagne-300">
-              Recipient Preference Summary
-            </span>
-            <span className="rounded-full border border-champagne-400/25 bg-champagne-400/10 px-2 py-0.5 text-[10px] text-champagne-200">
-              {recipientProfile.codename}
-            </span>
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-frost-muted">
-            {recipientProfile.personalityNote}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {recipientProfile.favoriteColors.map((col) => (
-              <span
-                key={col}
-                className="rounded-md border border-white/10 bg-midnight-900/70 px-2 py-0.5 text-[11px] text-frost-muted"
-              >
-                {col}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="glass-panel-elevated rounded-3xl p-5">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-champagne-300">
-            <Wand2 className="h-4 w-4" />
-            <span>Genie Parameters</span>
-          </div>
-          <p className="mt-1 text-[11px] text-frost-muted">
-            Frontend prototype · Mock recommendations generated locally.
-          </p>
-
-          <div className="mt-4 space-y-4">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <label htmlFor="genie-budget" className="font-medium text-frost-muted">
-                  Target Budget
-                </label>
-                <span className="font-mono font-semibold text-champagne-200">
-                  {formatCurrency(budget)}
-                </span>
-              </div>
-              <input
-                id="genie-budget"
-                type="range"
-                min={15}
-                max={150}
-                step={5}
-                value={budget}
-                onChange={(e) => setBudget(Number(e.target.value))}
-                className="w-full accent-[#D8B76A]"
-              />
-              <div className="mt-1 flex justify-between text-[10px] text-frost-slate">
-                <span>$15</span>
-                <span>$75</span>
-                <span>$150</span>
-              </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="genie-interests"
-                className="mb-1.5 block text-xs font-medium text-frost-muted"
-              >
-                Recipient Interests & Clues
-              </label>
-              <textarea
-                id="genie-interests"
-                rows={3}
-                value={interests}
-                onChange={(e) => setInterests(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-midnight-900/80 px-3 py-2 text-xs text-frost-white outline-none focus:border-champagne-400/50"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="genie-category"
-                className="mb-1.5 block text-xs font-medium text-frost-muted"
-              >
-                Gift Category
-              </label>
-              <select
-                id="genie-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value as WishlistCategory | 'Any')}
-                className="w-full rounded-xl border border-white/10 bg-midnight-900/80 px-3 py-2 text-xs text-frost-white outline-none focus:border-champagne-400/50"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Right Chat & Recommendations */}
-      <section className="glass-panel flex min-h-[560px] flex-col rounded-3xl lg:col-span-8">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-champagne-400/35 bg-champagne-400/15 text-champagne-200">
-              <Bot className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="font-display text-base font-semibold text-frost-white">
-                Gift Genie Concierge
-              </h2>
-              <p className="text-[11px] text-frost-muted">
-                Frontend Prototype · No live AI model connected yet
-              </p>
-            </div>
-          </div>
-          <span className="rounded-full border border-champagne-400/35 bg-champagne-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-champagne-200">
-            Mock AI Prototype
+    <div className="space-y-6">
+      <PageHeader
+        badge="Santa's Gift Intelligence Network"
+        title="Let the Gift Genie Find the Magic."
+        subtitle="Four AI minds. One perfect Christmas surprise."
+        icon={Wand2}
+        decoration="gift"
+        actions={
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D9B66E]/35 bg-[#111B2A]/90 px-3 py-1.5 text-[11px] font-medium text-[#F4E9D7]">
+            <Info className="h-3.5 w-3.5 text-[#D9B66E]" />
+            {IS_LIVE_AWS
+              ? 'Connected to AWS Lambda Multi-Agent API'
+              : 'Local Prototype Mode (Bedrock Offline)'}
           </span>
-        </div>
+        }
+      />
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {conversation.map((msg) => (
-            <motion.div
-              key={msg.id}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
-            >
+      {/* Four-Agent Workflow Visualization */}
+      <WinterPanel
+        title="Multi-Agent Collaboration Pipeline"
+        subtitle="Sequential execution via AWS Lambda & Amazon Bedrock Converse API. Stages turn green only after backend completion."
+        badge={
+          result?.source === 'aws-bedrock-multi-agent'
+            ? `${result.modelCallsUsed} Model Calls`
+            : '4 Specialized Agents'
+        }
+        decoration="snowflake"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {AGENT_STAGES.map((stage, index) => {
+            const Icon = stage.icon;
+            const completed = Boolean(result?.stagesCompleted?.includes(stage.id));
+            const isInFlight = loading && result === null;
+            return (
               <div
-                className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                  msg.sender === 'user'
-                    ? 'border border-champagne-400/35 bg-champagne-400/15 text-frost-white'
-                    : 'border border-white/10 bg-midnight-900/80 text-frost-white'
+                key={stage.id}
+                className={`relative rounded-2xl border p-4 transition-colors ${
+                  completed
+                    ? 'border-[#2E7261]/60 bg-[#21453B]/35'
+                    : isInFlight
+                      ? 'border-[#D9B66E]/45 bg-[#111B2A]'
+                      : 'border-[#A9C9DB]/15 bg-[#111B2A]'
                 }`}
               >
-                <p>{msg.text}</p>
-              </div>
-
-              {msg.suggestions && msg.suggestions.length > 0 && (
-                <div className="mt-3 grid w-full gap-3 sm:grid-cols-3">
-                  {msg.suggestions.map((sug) => {
-                    const isSaved = Boolean(savedIds[sug.id]);
-                    const isSelected = selectedIdeaId === sug.id;
-                    return (
-                      <div
-                        key={sug.id}
-                        className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
-                          isSelected
-                            ? 'border-emerald-400/50 bg-emerald-950/20'
-                            : 'border-champagne-400/25 bg-midnight-950/75'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="rounded-full bg-champagne-400/15 px-2 py-0.5 text-[10px] font-semibold text-champagne-200">
-                              {sug.category}
-                            </span>
-                            <span className="font-mono text-xs font-semibold text-champagne-300">
-                              ~{formatCurrency(sug.estimatedPrice)}
-                            </span>
-                          </div>
-                          <h4 className="mt-2 font-display text-sm font-semibold text-frost-white">
-                            {sug.title}
-                          </h4>
-                          <p className="mt-1.5 text-xs leading-relaxed text-frost-muted">
-                            {sug.reason}
-                          </p>
-                        </div>
-
-                        <div className="mt-3 space-y-2 border-t border-white/10 pt-2.5">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="inline-flex items-center gap-1 text-emerald-300">
-                              <Sparkles className="h-3 w-3" />
-                              {sug.matchScore}% clue fit
-                            </span>
-                            <button
-                              type="button"
-                              disabled={isSaved}
-                              onClick={() => handleSaveToWishlist(sug)}
-                              className="inline-flex items-center gap-1 text-champagne-200 hover:underline disabled:opacity-60"
-                            >
-                              {isSaved ? (
-                                <>
-                                  <Check className="h-3 w-3" />
-                                  Saved
-                                </>
-                              ) : (
-                                <>
-                                  <PlusCircle className="h-3 w-3" />
-                                  Wishlist
-                                </>
-                              )}
-                            </button>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleSelectIdeaForMission(sug)}
-                            className={`w-full rounded-lg py-1.5 text-[11px] font-semibold transition ${
-                              isSelected
-                                ? 'bg-emerald-400/20 text-emerald-200'
-                                : 'border border-champagne-400/35 bg-champagne-400/15 text-champagne-100 hover:bg-champagne-400/25'
-                            }`}
-                          >
-                            {isSelected ? 'Selected for Surprise ✓' : 'Select Idea (Mission 3)'}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full border border-[#A9C9DB]/20 bg-[#172638] px-2 py-0.5 text-[10px] font-semibold text-[#A9C9DB]">
+                    Step {index + 1}
+                  </span>
+                  {completed ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7AD0B8]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Completed
+                    </span>
+                  ) : isInFlight ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#D9B66E]">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Running
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#AAB5C3]">Ready</span>
+                  )}
                 </div>
-              )}
-            </motion.div>
-          ))}
 
-          {loading && (
-            <div className="text-xs italic text-champagne-200">
-              Gift Genie is preparing simulated mock suggestions...
+                <div className="mt-3 flex items-start gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#D9B66E]/30 bg-[#172638] text-[#D9B66E]">
+                    <Icon className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-[#D9B66E]">
+                      {stage.agentLabel}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-[#F4E9D7]">
+                      {stage.statusText}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </WinterPanel>
+
+      {/* Request Controls */}
+      <WinterPanel
+        title="Request Personalized Recommendations"
+        subtitle="Your assigned recipient profile and event budget are resolved securely on the server using your authorized participant token."
+        decoration="ornament"
+      >
+        <form onSubmit={handleGenerate} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label
+                htmlFor="genie-event-code"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
+              >
+                Exchange Group Code
+              </label>
+              <input
+                id="genie-event-code"
+                value={eventCode}
+                onChange={(e) => setEventCode(e.target.value.toUpperCase())}
+                placeholder="e.g. WINTER-2026"
+                required
+                className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="genie-participant-token"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
+              >
+                Authorized Participant Token
+              </label>
+              <input
+                id="genie-participant-token"
+                type="password"
+                value={participantToken}
+                onChange={(e) => setParticipantToken(e.target.value)}
+                placeholder="Your secret reveal token"
+                required
+                className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="genie-instructions"
+                className="text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
+              >
+                Optional Instructions for the Agents
+              </label>
+              <span className="text-[11px] text-[#AAB5C3]">
+                {additionalInstructions.length}/400
+              </span>
+            </div>
+            <textarea
+              id="genie-instructions"
+              rows={2}
+              maxLength={400}
+              value={additionalInstructions}
+              onChange={(e) => setAdditionalInstructions(e.target.value)}
+              placeholder="e.g. Suggest something practical, compact for shipping, and cozy for winter evenings."
+              className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#BD454B] px-5 py-2.5 text-sm font-semibold text-[#F3F5F7] shadow-winter transition hover:bg-[#A4373D] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Consulting 4 Agents...
+                </>
+              ) : (
+                <>
+                  <Wand2 className="h-4 w-4" />
+                  Generate Gift Ideas
+                </>
+              )}
+            </button>
+
+            {result && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleGenerate()}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D9B66E]/40 bg-[#111B2A] px-4 py-2.5 text-sm font-medium text-[#F4E9D7] transition hover:bg-[#101D30] disabled:opacity-60"
+              >
+                <RefreshCw className="h-4 w-4 text-[#D9B66E]" />
+                Generate Again
+              </button>
+            )}
+          </div>
+        </form>
+      </WinterPanel>
+
+      {/* Unavailable / Error State */}
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#BD454B]/50 bg-[#BD454B]/15 p-5 shadow-winter"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#F1A3A7]" />
+              <div>
+                <p className="text-sm font-semibold text-[#F4E9D7]">{errorMessage}</p>
+                {errorCode && (
+                  <p className="mt-1 font-mono text-[11px] text-[#AAB5C3]">
+                    Status code: {errorCode}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {(errorCode === 'BEDROCK_NOT_CONFIGURED' ||
+              errorCode === 'BEDROCK_UNAVAILABLE' ||
+              errorCode === 'BEDROCK_MODEL_UNAVAILABLE') && (
+              <button
+                type="button"
+                onClick={handleLoadDemoFallback}
+                className="shrink-0 rounded-xl border border-[#D9B66E]/45 bg-[#111B2A] px-3.5 py-2 text-xs font-semibold text-[#F4E9D7] transition hover:bg-[#172638]"
+              >
+                Preview Demo Data (Not AI)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Three Recommendation Cards */}
+      {result && (
+        <div className="space-y-4">
+          {result.source === 'demo-fallback' && (
+            <div className="rounded-2xl border border-[#D9B66E]/45 bg-[#D9B66E]/10 px-4 py-3 text-xs text-[#F4E9D7]">
+              <strong>DEMO DATA:</strong> Amazon Bedrock is not connected in this browser session.
+              The cards below are sample development placeholders, not AI-generated output.
             </div>
           )}
-        </div>
 
-        <form
-          onSubmit={handleAskGenie}
-          className="flex items-center gap-2 border-t border-white/10 p-4"
-        >
-          <input
-            type="text"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Describe a vibe, hobby, or ask for fresh ideas..."
-            className="flex-1 rounded-xl border border-white/10 bg-midnight-900/80 px-4 py-2.5 text-sm text-frost-white outline-none focus:border-champagne-400/50"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-champagne-400 to-champagne-500 px-4 py-2.5 text-xs font-semibold text-midnight-950 transition hover:brightness-110 disabled:opacity-60"
+          <WinterPanel
+            title="Curated Gift Recommendations"
+            subtitle={result.overallMessage}
+            badge={`Budget Cap: ${result.budgetMax} ${result.currency}`}
+            decoration="tree"
           >
-            <Send className="h-4 w-4" />
-            <span>Generate Ideas</span>
-          </button>
-        </form>
-      </section>
+            <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-[#AAB5C3]">
+              <span className="rounded-lg border border-[#A9C9DB]/15 bg-[#111B2A] px-3 py-1.5">
+                <strong className="text-[#F4E9D7]">Audit:</strong> {result.auditSummary}
+              </span>
+              {result.retryCount > 0 && (
+                <span className="rounded-lg border border-[#D9B66E]/30 bg-[#D9B66E]/10 px-3 py-1.5 text-[#F4E9D7]">
+                  Regenerated once after auditor feedback
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {result.recommendations.map((rec, idx) => {
+                const exceedsBudget = rec.estimated_max_price > result.budgetMax;
+                const isSaved = favoriteNames.has(rec.gift_name.toLowerCase());
+
+                if (exceedsBudget) {
+                  return (
+                    <div
+                      key={`${rec.gift_name}-${idx}`}
+                      className="rounded-2xl border border-[#BD454B]/55 bg-[#BD454B]/15 p-5 text-xs text-[#F4E9D7]"
+                    >
+                      <p className="font-semibold">
+                        Flagged & Blocked: Exceeds Event Budget ({result.budgetMax} {result.currency})
+                      </p>
+                      <p className="mt-1 text-[#AAB5C3]">
+                        This recommendation was withheld because its estimated price exceeded the
+                        authorized exchange cap.
+                      </p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <motion.article
+                    key={`${rec.gift_name}-${idx}`}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, delay: idx * 0.06 }}
+                    className="flex flex-col justify-between rounded-2xl border border-[#A9C9DB]/20 bg-[#111B2A] p-5 shadow-winter"
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="rounded-full border border-[#D9B66E]/35 bg-[#D9B66E]/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F4E9D7]">
+                          Idea #{idx + 1}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#2E7261]/50 bg-[#21453B]/50 px-2.5 py-0.5 text-[10px] font-semibold text-[#7AD0B8]">
+                          <ShieldCheck className="h-3 w-3" />
+                          Within Budget
+                        </span>
+                      </div>
+
+                      <h3 className="font-display text-lg font-semibold text-[#F4E9D7]">
+                        {rec.gift_name}
+                      </h3>
+
+                      <p className="text-xs leading-relaxed text-[#AAB5C3]">{rec.description}</p>
+
+                      <div className="flex items-center gap-2 rounded-xl border border-[#A9C9DB]/15 bg-[#172638] px-3 py-2 text-xs">
+                        <Tag className="h-3.5 w-3.5 text-[#D9B66E]" />
+                        <span className="font-mono font-semibold text-[#F4E9D7]">
+                          Est. {rec.estimated_min_price}–{rec.estimated_max_price} {rec.currency}
+                        </span>
+                        <span className="text-[10px] text-[#AAB5C3]">(Estimate only)</span>
+                      </div>
+
+                      <div className="space-y-2 text-xs">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#D9B66E]">
+                            Why It Matches
+                          </p>
+                          <p className="mt-0.5 text-[#F3F5F7]">{rec.why_it_matches}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A9C9DB]">
+                            Interest Connection
+                          </p>
+                          <p className="mt-0.5 text-[#AAB5C3]">{rec.interest_connection}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#E58A8F]">
+                            Personalization Tip
+                          </p>
+                          <p className="mt-0.5 text-[#AAB5C3]">{rec.personalization_tip}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFavorite(rec)}
+                      className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+                        isSaved
+                          ? 'border-[#BD454B]/50 bg-[#BD454B]/20 text-[#F4E9D7]'
+                          : 'border-[#D9B66E]/35 bg-[#172638] text-[#F4E9D7] hover:border-[#D9B66E]/60'
+                      }`}
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#BD454B] text-[#BD454B]' : 'text-[#D9B66E]'}`}
+                      />
+                      {isSaved ? 'Saved in Favourites' : 'Save Favourite'}
+                    </button>
+                  </motion.article>
+                );
+              })}
+            </div>
+          </WinterPanel>
+        </div>
+      )}
+
+      {/* Saved Favourites */}
+      {favorites.length > 0 && (
+        <WinterPanel
+          title="Saved Gift Favourites"
+          subtitle="Stored locally in your browser for quick reference while shopping."
+          badge={`${favorites.length} Saved`}
+          decoration="snowflake"
+        >
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {favorites.map((fav) => (
+              <div
+                key={fav.gift_name}
+                className="flex items-start justify-between gap-3 rounded-xl border border-[#A9C9DB]/15 bg-[#111B2A] p-3.5 text-xs"
+              >
+                <div>
+                  <p className="font-semibold text-[#F4E9D7]">{fav.gift_name}</p>
+                  <p className="mt-0.5 font-mono text-[11px] text-[#D9B66E]">
+                    Est. {fav.estimated_min_price}–{fav.estimated_max_price} {fav.currency}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#AAB5C3]">{fav.personalization_tip}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remove ${fav.gift_name} from favourites`}
+                  onClick={() => handleToggleFavorite(fav)}
+                  className="rounded-lg border border-[#A9C9DB]/15 bg-[#172638] p-1.5 text-[#AAB5C3] hover:text-[#F1A3A7]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </WinterPanel>
+      )}
     </div>
   );
 };
