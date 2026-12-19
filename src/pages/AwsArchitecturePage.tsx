@@ -9,150 +9,120 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ChristmasCard } from '@/components/common/ChristmasCard';
+import { FestiveButton } from '@/components/common/FestiveButton';
+import { PageHeader } from '@/components/common/PageHeader';
+import { WinterPanel } from '@/components/common/WinterPanel';
 import { API_BASE_URL, IS_LIVE_AWS } from '@/services/exchangeClient';
 
 export const AwsArchitecturePage: React.FC = () => {
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
-      <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-[#D97706]">
-            Build for Winter, Run It on AWS
-          </span>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        badge={
+          IS_LIVE_AWS ? `Connected: ${API_BASE_URL}` : 'Local Demo Mode (VITE_API_URL unset)'
+        }
+        title="Serverless AWS Architecture"
+        subtitle="Secret Santa, Sorted runs a zero-idle serverless stack defined in template.yaml and amplify.yml. Every draw and zero-spoil dropout repair executes deterministically inside AWS Lambda and persists sealed assignments in DynamoDB."
+        icon={Cloud}
+        decoration="snowflake"
+        actions={
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
               IS_LIVE_AWS
-                ? 'border border-emerald-200 bg-emerald-50 text-[#059669]'
-                : 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]'
+                ? 'border-[#2E7261]/55 bg-[#21453B]/55 text-[#9DE0CC]'
+                : 'border-[#A9C9DB]/25 bg-[#111B2A] text-[#F4E9D7]'
             }`}
           >
-            <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-            {IS_LIVE_AWS ? `Connected: ${API_BASE_URL}` : 'Local Demo Mode (VITE_API_URL unset)'}
+            <Cloud className="h-3.5 w-3.5" />
+            Build for Winter, Run It on AWS
           </span>
-        </div>
+        }
+      />
 
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#0F172A]">
-          Serverless AWS Architecture
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#475569]">
-          Secret Santa, Sorted runs a zero-idle serverless stack defined in{' '}
-          <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-semibold text-[#0F172A]">
-            template.yaml
-          </code>{' '}
-          and{' '}
-          <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-xs font-semibold text-[#0F172A]">
-            amplify.yml
-          </code>
-          . Every draw and zero-spoil dropout repair executes deterministically inside AWS Lambda and
-          persists sealed assignments in DynamoDB.
-        </p>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <WinterPanel title="AWS Amplify / Amazon S3" icon={Globe} decoration="tree">
+          <p className="text-xs leading-relaxed text-[#AAB5C3]">
+            Hosts the React + Vite static SPA globally over HTTPS with instant shareable links
+            like{' '}
+            <code className="font-mono text-[#F4E9D7]">/reveal?code=WINTER-24&amp;token=...</code>.
+          </p>
+        </WinterPanel>
 
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-            <div className="flex items-center gap-2.5">
-              <Globe className="h-5 w-5 text-[#DC2626]" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-[#0F172A]">
-                AWS Amplify / Amazon S3
-              </h2>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-              Hosts the React + Vite static SPA globally over HTTPS with instant shareable links
-              like <code className="font-semibold">/reveal?code=WINTER-24&amp;token=...</code>.
-            </p>
-          </div>
+        <WinterPanel title="Amazon API Gateway (HTTP API)" icon={Server} decoration="ornament">
+          <p className="text-xs leading-relaxed text-[#AAB5C3]">
+            Exposes low-latency REST routes for group setup (
+            <code className="font-mono text-[#F4E9D7]">/groups</code>), sealed draws (
+            <code className="font-mono text-[#F4E9D7]">/draw</code>), dropout repair, and
+            token-scoped match reveals (<code className="font-mono text-[#F4E9D7]">/reveal</code>).
+          </p>
+        </WinterPanel>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-            <div className="flex items-center gap-2.5">
-              <Server className="h-5 w-5 text-[#D97706]" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-[#0F172A]">
-                Amazon API Gateway (HTTP API)
-              </h2>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-              Exposes low-latency REST routes for group setup (<code className="font-semibold">/groups</code>),
-              sealed draws (<code className="font-semibold">/draw</code>), dropout repair, and
-              token-scoped match reveals (<code className="font-semibold">/reveal</code>).
-            </p>
-          </div>
+        <WinterPanel title="AWS Lambda (Node.js 20.x)" icon={Cpu} decoration="candy">
+          <p className="text-xs leading-relaxed text-[#AAB5C3]">
+            Runs the MRV backtracking constraint solver, Kuhn bipartite feasibility check, and the
+            Zero-Spoil Dropout Repair engine, strictly stripping assignment edges from organizer
+            responses.
+          </p>
+        </WinterPanel>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-            <div className="flex items-center gap-2.5">
-              <Cpu className="h-5 w-5 text-[#059669]" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-[#0F172A]">
-                AWS Lambda (Node.js 20.x)
-              </h2>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-              Runs the MRV backtracking constraint solver, Kuhn bipartite feasibility check, and the
-              Zero-Spoil Dropout Repair engine, strictly stripping assignment edges from organizer
-              responses.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5">
-            <div className="flex items-center gap-2.5">
-              <Database className="h-5 w-5 text-[#0F172A]" aria-hidden="true" />
-              <h2 className="text-sm font-bold text-[#0F172A]">
-                Amazon DynamoDB
-              </h2>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-[#475569]">
-              Stores exchange groups, city wishlists, off-limits rules, sealed draw edges, and
-              zero-spoil repair audit logs with on-demand (<code className="font-semibold">PAY_PER_REQUEST</code>) scaling.
-            </p>
-          </div>
-        </div>
+        <WinterPanel title="Amazon DynamoDB" icon={Database} decoration="gift">
+          <p className="text-xs leading-relaxed text-[#AAB5C3]">
+            Stores exchange groups, city wishlists, off-limits rules, sealed draw edges, and
+            zero-spoil repair audit logs with on-demand (
+            <code className="font-mono text-[#F4E9D7]">PAY_PER_REQUEST</code>) scaling.
+          </p>
+        </WinterPanel>
       </div>
 
-      {/* Algorithm Deep Dive */}
-      <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm sm:p-8 space-y-4">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-[#059669]" aria-hidden="true" />
-          <h2 className="text-lg font-bold text-[#0F172A]">
-            How Zero-Spoil Dropout Repair Works
-          </h2>
-        </div>
-
+      <WinterPanel
+        title="How Zero-Spoil Dropout Repair Works"
+        icon={ShieldCheck}
+        decoration="snowflake"
+        headerSize="default"
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-[#E2E8F0] p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-[#059669]">
+          <ChristmasCard frostCap className="p-5">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wide text-[#9DE0CC]">
               1. Direct Bridge (1 Envelope Updated)
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-              If participant <strong>X</strong> drops out between{' '}
-              <code>G → X → R</code> and <code>G → R</code> is allowed under off-limits rules, Lambda
-              bridges <code>G → R</code> directly. Every other match stays 100% untouched.
+            <p className="mt-2 text-xs leading-relaxed text-[#AAB5C3]">
+              If participant <strong className="text-[#F3F5F7]">X</strong> drops out between{' '}
+              <code className="text-[#F4E9D7]">G → X → R</code> and{' '}
+              <code className="text-[#F4E9D7]">G → R</code> is allowed under off-limits rules,
+              Lambda bridges <code className="text-[#F4E9D7]">G → R</code> directly. Every other
+              match stays 100% untouched.
             </p>
-          </div>
+          </ChristmasCard>
 
-          <div className="rounded-xl border border-[#E2E8F0] p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-[#D97706]">
+          <ChristmasCard frostCap className="p-5">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wide text-[#A9C9DB]">
               2. Minimal-Perturbation Swap
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
-              If <code>G → R</code> is blocked (e.g., partners), Lambda searches for an unrevealed
-              helper <code>H → T</code> such that <code>G → T</code> and <code>H → R</code> are
-              both valid — preserving already-revealed envelopes and exposing zero assignments.
+            <p className="mt-2 text-xs leading-relaxed text-[#AAB5C3]">
+              If <code className="text-[#F4E9D7]">G → R</code> is blocked (e.g., partners), Lambda
+              searches for an unrevealed helper <code className="text-[#F4E9D7]">H → T</code> such
+              that <code className="text-[#F4E9D7]">G → T</code> and{' '}
+              <code className="text-[#F4E9D7]">H → R</code> are both valid — preserving
+              already-revealed envelopes and exposing zero assignments.
             </p>
-          </div>
+          </ChristmasCard>
         </div>
 
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#DC2626] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#B91C1C]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Try It in Organizer Workspace
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link to="/admin/live-draw">
+            <FestiveButton type="button" variant="crimson">
+              <RefreshCw className="h-3.5 w-3.5" />
+              Try It in Organizer Workspace
+            </FestiveButton>
           </Link>
-          <Link
-            to="/reveal?code=WINTER-24&token=ELF-MAYA"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-          >
-            Open Sample Envelope
+          <Link to="/reveal?code=WINTER-24&token=ELF-MAYA">
+            <FestiveButton type="button" variant="snow">
+              Open Sample Envelope
+            </FestiveButton>
           </Link>
         </div>
-      </div>
+      </WinterPanel>
     </div>
   );
 };

@@ -1,0 +1,35 @@
+import React from 'react';
+import { LucideIcon } from 'lucide-react';
+import { SnowDecoration, SnowHeader } from '@/components/common/SnowHeader';
+
+interface PageHeaderProps {
+  badge?: string;
+  title: string;
+  subtitle?: string;
+  icon?: LucideIcon;
+  decoration?: SnowDecoration;
+  actions?: React.ReactNode;
+}
+
+export const PageHeader: React.FC<PageHeaderProps> = ({
+  badge,
+  title,
+  subtitle,
+  icon,
+  decoration = 'tree',
+  actions,
+}) => {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-[#A9C9DB]/20 bg-[#172638] shadow-winter">
+      <SnowHeader
+        badge={badge}
+        title={title}
+        subtitle={subtitle}
+        icon={icon}
+        decoration={decoration}
+        size="hero"
+        action={actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined}
+      />
+    </div>
+  );
+};

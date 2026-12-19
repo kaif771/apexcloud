@@ -8,10 +8,12 @@ import {
   Copy,
   ExternalLink,
   EyeOff,
+  Gift,
   MapPin,
   Plus,
   RefreshCw,
   RotateCcw,
+  Settings2,
   ShieldAlert,
   Sparkles,
   Trash2,
@@ -19,6 +21,13 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ChristmasCard } from '@/components/common/ChristmasCard';
+import { EmptyState } from '@/components/common/EmptyState';
+import { FestiveButton } from '@/components/common/FestiveButton';
+import { LoadingState } from '@/components/common/LoadingState';
+import { PageHeader } from '@/components/common/PageHeader';
+import { StatCard } from '@/components/common/StatCard';
+import { WinterPanel } from '@/components/common/WinterPanel';
 import { DEMO_GROUP_CODE } from '@/core/demoSeed';
 import { analyzeFeasibility } from '@/core/solver';
 import type { ExclusionRule, Participant, SanitizedExchangeGroup } from '@/core/types';
@@ -34,24 +43,20 @@ export const AdminPage: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
-  // Settings form state synced from loaded group
   const [nameInput, setNameInput] = useState('');
   const [budgetMinInput, setBudgetMinInput] = useState(25);
   const [budgetMaxInput, setBudgetMaxInput] = useState(50);
   const [currencyInput, setCurrencyInput] = useState('USD');
   const [exchangeDateInput, setExchangeDateInput] = useState('2026-12-24');
 
-  // Add participant form
   const [newParticipantName, setNewParticipantName] = useState('');
   const [newParticipantCity, setNewParticipantCity] = useState('');
 
-  // Add exclusion form
   const [ruleFromId, setRuleFromId] = useState('');
   const [ruleToId, setRuleToId] = useState('');
   const [ruleBidirectional, setRuleBidirectional] = useState(true);
   const [ruleReason, setRuleReason] = useState('');
 
-  // Create new group modal/panel
   const [showNewGroupForm, setShowNewGroupForm] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupCode, setNewGroupCode] = useState('');
@@ -60,7 +65,6 @@ export const AdminPage: React.FC = () => {
   const [newGroupCurrency, setNewGroupCurrency] = useState('USD');
   const [newGroupDate, setNewGroupDate] = useState('2026-12-24');
 
-  // Load existing group by code (especially in AWS mode)
   const [lookupCode, setLookupCode] = useState('');
   const [lookupKey, setLookupKey] = useState('');
 
@@ -191,7 +195,11 @@ export const AdminPage: React.FC = () => {
     ];
     setNewParticipantName('');
     setNewParticipantCity('');
-    await persistGroupChanges(next, group.exclusions, 'Participant added with a unique secret token.');
+    await persistGroupChanges(
+      next,
+      group.exclusions,
+      'Participant added with a unique secret token.',
+    );
   };
 
   const handleRemoveParticipant = async (participantId: string) => {
@@ -314,9 +322,7 @@ export const AdminPage: React.FC = () => {
       setShowNewGroupForm(false);
       setNewGroupName('');
       setNewGroupCode('');
-      setNotice(
-        `Created group ${res.group.code}. Save your Organizer Key: ${res.organizerKey}`,
-      );
+      setNotice(`Created group ${res.group.code}. Save your Organizer Key: ${res.organizerKey}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create group.');
     } finally {
@@ -356,194 +362,176 @@ export const AdminPage: React.FC = () => {
   };
 
   if (loading && !group) {
-    return (
-      <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-sm text-[#475569]">
-        Loading organizer workspace...
-      </div>
-    );
+    return <LoadingState label="Loading live organizer workspace..." />;
   }
 
   return (
     <div className="space-y-6">
-      {/* Top Toolbar */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-sm sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#0F172A]">
-              Organizer Workspace
-            </h1>
-            {group && (
-              <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-bold text-[#0F172A]">
-                {group.code}
-              </span>
+      <PageHeader
+        badge={group ? `Group Code · ${group.code}` : IS_LIVE_AWS ? 'Live AWS API' : 'Demo Mode'}
+        title="Live Group Organizer & Zero-Spoil Draw"
+        subtitle="Manage participants, block off-limits pairs, run constraint-satisfying draws, and repair late dropouts without spoilers."
+        icon={Gift}
+        decoration="gift"
+        actions={
+          <>
+            {!IS_LIVE_AWS && availableCodes.length > 1 && (
+              <select
+                aria-label="Switch exchange group"
+                value={activeCode}
+                onChange={(e) => void loadGroup(e.target.value)}
+                className="rounded-xl border border-[#A9C9DB]/25 bg-[#111B2A] px-3 py-2 text-xs font-semibold text-[#F3F5F7]"
+              >
+                {availableCodes.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             )}
-          </div>
-          <p className="mt-1 text-sm text-[#475569]">
-            Manage cities, block off-limits pairs, run a valid draw, and repair dropouts without
-            spoilers.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!IS_LIVE_AWS && availableCodes.length > 1 && (
-            <select
-              aria-label="Switch exchange group"
-              value={activeCode}
-              onChange={(e) => void loadGroup(e.target.value)}
-              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0F172A]"
-            >
-              {availableCodes.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowNewGroupForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F8FAFC]"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            New Group
-          </button>
-
-          {!IS_LIVE_AWS && (
-            <button
+            <FestiveButton
               type="button"
-              onClick={handleResetDemo}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#475569] transition-colors hover:text-[#0F172A]"
+              variant="snow"
+              size="sm"
+              onClick={() => setShowNewGroupForm((v) => !v)}
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset Demo
-            </button>
-          )}
-        </div>
-      </div>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              New Group
+            </FestiveButton>
 
-      {/* Create New Group or Lookup Form */}
+            {!IS_LIVE_AWS && (
+              <FestiveButton type="button" variant="ice" size="sm" onClick={handleResetDemo}>
+                <RotateCcw className="h-3.5 w-3.5 text-[#A9C9DB]" aria-hidden="true" />
+                Reset Demo
+              </FestiveButton>
+            )}
+          </>
+        }
+      />
+
       {showNewGroupForm && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <form
-            onSubmit={handleCreateGroup}
-            className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#0F172A]">Create a New Exchange Group</h2>
-              {group && (
+          <WinterPanel
+            title="Create a New Exchange Group"
+            icon={Gift}
+            decoration="tree"
+            headerAction={
+              group ? (
                 <button
                   type="button"
                   onClick={() => setShowNewGroupForm(false)}
-                  className="text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"
+                  className="text-xs font-semibold text-[#A9C9DB] hover:text-[#F4E9D7]"
                 >
                   Close
                 </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-semibold text-[#475569]">Group Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newGroupName}
-                  onChange={(e) => setNewGroupName(e.target.value)}
-                  placeholder="e.g. College Crew 2026"
-                  className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#475569]">
-                  Custom Code (optional)
-                </label>
-                <input
-                  type="text"
-                  value={newGroupCode}
-                  onChange={(e) => setNewGroupCode(e.target.value)}
-                  placeholder="e.g. CREW-26"
-                  className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm uppercase text-[#0F172A]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#475569]">
-                  Budget Range ({newGroupCurrency})
-                </label>
-                <div className="mt-1 flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={newGroupBudgetMin}
-                    onChange={(e) => setNewGroupBudgetMin(Number(e.target.value))}
-                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]"
-                  />
-                  <span className="text-xs text-[#64748B]">to</span>
-                  <input
-                    type="number"
-                    min={1}
-                    value={newGroupBudgetMax}
-                    onChange={(e) => setNewGroupBudgetMax(Number(e.target.value))}
-                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+              ) : undefined
+            }
+          >
+            <form onSubmit={handleCreateGroup} className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-[#475569]">Currency</label>
-                  <select
-                    value={newGroupCurrency}
-                    onChange={(e) => setNewGroupCurrency(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-sm text-[#0F172A]"
-                  >
-                    <option value="USD">USD</option>
-                    <option value="CAD">CAD</option>
-                    <option value="EUR">EUR</option>
-                    <option value="GBP">GBP</option>
-                  </select>
+                  <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                    Group Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newGroupName}
+                    onChange={(e) => setNewGroupName(e.target.value)}
+                    placeholder="e.g. College Crew 2026"
+                    className="snow-input"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#475569]">Ship By</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                    Custom Code (optional)
+                  </label>
                   <input
-                    type="date"
-                    value={newGroupDate}
-                    onChange={(e) => setNewGroupDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-sm text-[#0F172A]"
+                    type="text"
+                    value={newGroupCode}
+                    onChange={(e) => setNewGroupCode(e.target.value)}
+                    placeholder="e.g. CREW-26"
+                    className="snow-input uppercase"
                   />
                 </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                    Budget Range ({newGroupCurrency})
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={newGroupBudgetMin}
+                      onChange={(e) => setNewGroupBudgetMin(Number(e.target.value))}
+                      className="snow-input"
+                    />
+                    <span className="text-xs text-[#AAB5C3]">to</span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={newGroupBudgetMax}
+                      onChange={(e) => setNewGroupBudgetMax(Number(e.target.value))}
+                      className="snow-input"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                      Currency
+                    </label>
+                    <select
+                      value={newGroupCurrency}
+                      onChange={(e) => setNewGroupCurrency(e.target.value)}
+                      className="snow-input"
+                    >
+                      <option value="USD">USD</option>
+                      <option value="CAD">CAD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="GBP">GBP</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                      Ship By
+                    </label>
+                    <input
+                      type="date"
+                      value={newGroupDate}
+                      onChange={(e) => setNewGroupDate(e.target.value)}
+                      className="snow-input"
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#DC2626] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#B91C1C] disabled:opacity-50"
-            >
-              Create Group
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </form>
+
+              <FestiveButton type="submit" variant="crimson" disabled={busy}>
+                <span>Create Group</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </FestiveButton>
+            </form>
+          </WinterPanel>
 
           {IS_LIVE_AWS && (
-            <form
-              onSubmit={handleLookupAwsGroup}
-              className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm space-y-4"
-            >
-              <h2 className="text-base font-bold text-[#0F172A]">
-                Open Existing AWS Group
-              </h2>
-              <div className="space-y-3">
+            <WinterPanel title="Open Existing AWS Group" icon={Sparkles} decoration="ornament">
+              <form onSubmit={handleLookupAwsGroup} className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#475569]">Group Code</label>
+                  <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                    Group Code
+                  </label>
                   <input
                     type="text"
                     required
                     value={lookupCode}
                     onChange={(e) => setLookupCode(e.target.value)}
                     placeholder="e.g. CREW-26"
-                    className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm uppercase text-[#0F172A]"
+                    className="snow-input uppercase"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#475569]">
+                  <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
                     Organizer Key (optional if saved in browser)
                   </label>
                   <input
@@ -551,178 +539,172 @@ export const AdminPage: React.FC = () => {
                     value={lookupKey}
                     onChange={(e) => setLookupKey(e.target.value)}
                     placeholder="Saved automatically on creation"
-                    className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]"
+                    className="snow-input"
                   />
                 </div>
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F1F5F9]"
-              >
-                Load Group
-              </button>
-            </form>
+                <FestiveButton type="submit" variant="snow" disabled={busy}>
+                  Load Group
+                </FestiveButton>
+              </form>
+            </WinterPanel>
           )}
         </div>
       )}
 
-      {/* Alerts */}
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#B91C1C]"
+          className="flex items-start gap-2.5 rounded-xl border border-[#BD454B]/45 bg-[#BD454B]/20 px-4 py-3 text-sm text-[#F4E9D7]"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E58A8F]" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-[#047857]"
+          className="flex items-start gap-2.5 rounded-xl border border-[#2E7261]/55 bg-[#21453B]/45 px-4 py-3 text-sm text-[#E4F7F1]"
         >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7AD0B8]" aria-hidden="true" />
           <span>{notice}</span>
         </div>
       )}
 
+      {!group && !showNewGroupForm && (
+        <EmptyState
+          icon={Gift}
+          title="No Exchange Group Loaded"
+          description="Create a new exchange group or load an existing group code to manage participants and run a Secret Santa draw."
+          action={
+            <FestiveButton type="button" onClick={() => setShowNewGroupForm(true)}>
+              Create New Group
+            </FestiveButton>
+          }
+        />
+      )}
+
       {group && (
         <>
-          {/* Zero-Spoil Vault Banner */}
-          <div className="flex flex-col gap-2 rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <ChristmasCard frostCap className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-[#D97706]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#A9C9DB]/25 bg-[#172638] text-[#A9C9DB]">
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
-                <p className="text-sm font-bold text-[#0F172A]">
+                <p className="text-sm font-semibold text-[#F3F5F7]">
                   Zero-Spoil Blind Vault Enabled
                 </p>
-                <p className="text-xs text-[#475569]">
+                <p className="text-xs text-[#AAB5C3]">
                   Assignments are never returned to the organizer view — you can participate too
                   without seeing who drew whom.
                 </p>
               </div>
             </div>
             <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                 group.status === 'drawn'
-                  ? 'border border-emerald-200 bg-emerald-50 text-[#059669]'
-                  : 'border border-amber-200 bg-amber-50 text-[#D97706]'
+                  ? 'border-[#2E7261]/55 bg-[#21453B]/55 text-[#9DE0CC]'
+                  : 'border-[#A9C9DB]/30 bg-[#172638] text-[#F4E9D7]'
               }`}
             >
               {group.status === 'drawn' ? 'Draw Sealed' : 'Setup Mode'}
             </span>
-          </div>
+          </ChristmasCard>
 
-          {/* Metrics Strip */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                Active Roster
-              </p>
-              <p className="mt-1.5 text-2xl font-extrabold text-[#0F172A]">
-                {activeParticipants.length}{' '}
-                <span className="text-sm font-medium text-[#475569]">
-                  friends ({new Set(activeParticipants.map((p) => p.city)).size} cities)
-                </span>
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                Envelopes &amp; Gifts
-              </p>
-              <p className="mt-1.5 text-2xl font-extrabold text-[#0F172A]">
-                {group.status === 'drawn' ? `${revealedCount}/${activeParticipants.length}` : '0'}
-                <span className="ml-1.5 text-sm font-medium text-[#475569]">
-                  opened · {readyGiftsCount} gifts ready
-                </span>
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-5 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">
-                Off-Limits Feasibility
-              </p>
-              <div className="mt-1.5 flex items-center gap-2">
-                {feasibility.feasible ? (
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#059669]">
-                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Valid draw guaranteed ({group.exclusions.length} rules)
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[#DC2626]">
-                    <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-                    Constraint conflict
-                  </span>
-                )}
-              </div>
-            </div>
+            <StatCard
+              title="Active Roster"
+              value={activeParticipants.length}
+              subtitle={`${new Set(activeParticipants.map((p) => p.city)).size} cities`}
+              icon={Users}
+              accent="ice"
+            />
+            <StatCard
+              title="Envelopes Opened"
+              value={
+                group.status === 'drawn' ? `${revealedCount}/${activeParticipants.length}` : '0'
+              }
+              subtitle={`${readyGiftsCount} gifts ready`}
+              icon={Gift}
+              accent="emerald"
+            />
+            <StatCard
+              title="Off-Limits Rules"
+              value={feasibility.feasible ? 'Valid' : 'Conflict'}
+              subtitle={
+                feasibility.feasible
+                  ? `${group.exclusions.length} active exclusion rule(s)`
+                  : 'Constraint conflict detected'
+              }
+              icon={feasibility.feasible ? CheckCircle2 : ShieldAlert}
+              accent={feasibility.feasible ? 'emerald' : 'crimson'}
+            />
           </div>
 
-          {/* Main 2-Column Organizer Grid */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Column: Settings + Participants */}
             <div className="space-y-6 lg:col-span-7">
-              {/* Group Settings */}
-              <form
-                onSubmit={handleSaveSettings}
-                className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#0F172A]">
-                    Exchange Details &amp; Budget
-                  </h2>
-                  <button
-                    type="submit"
+              <WinterPanel
+                title="Exchange Details & Budget"
+                icon={Settings2}
+                decoration="snowflake"
+                headerAction={
+                  <FestiveButton
+                    type="button"
+                    variant="ice"
+                    size="sm"
                     disabled={busy}
-                    className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9] disabled:opacity-50"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void handleSaveSettings(e);
+                    }}
                   >
                     Save Changes
-                  </button>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  </FestiveButton>
+                }
+              >
+                <form onSubmit={handleSaveSettings} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-[#475569]">Group Name</label>
+                    <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                      Group Name
+                    </label>
                     <input
                       type="text"
                       value={nameInput}
                       onChange={(e) => setNameInput(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] focus:bg-[#FFFFFF]"
+                      className="snow-input"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#475569]">
+                    <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
                       Budget ({currencyInput})
                     </label>
-                    <div className="mt-1 flex items-center gap-2">
+                    <div className="flex items-center gap-2">
                       <input
                         type="number"
                         min={0}
                         value={budgetMinInput}
                         onChange={(e) => setBudgetMinInput(Number(e.target.value))}
-                        className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]"
+                        className="snow-input"
                       />
-                      <span className="text-xs text-[#64748B]">–</span>
+                      <span className="text-xs text-[#AAB5C3]">–</span>
                       <input
                         type="number"
                         min={1}
                         value={budgetMaxInput}
                         onChange={(e) => setBudgetMaxInput(Number(e.target.value))}
-                        className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A]"
+                        className="snow-input"
                       />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569]">Currency</label>
+                      <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                        Currency
+                      </label>
                       <select
                         value={currencyInput}
                         onChange={(e) => setCurrencyInput(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-sm text-[#0F172A]"
+                        className="snow-input"
                       >
                         <option value="USD">USD</option>
                         <option value="CAD">CAD</option>
@@ -731,201 +713,199 @@ export const AdminPage: React.FC = () => {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#475569]">Ship By</label>
+                      <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
+                        Ship By
+                      </label>
                       <input
                         type="date"
                         value={exchangeDateInput}
                         onChange={(e) => setExchangeDateInput(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-sm text-[#0F172A]"
+                        className="snow-input"
                       />
                     </div>
                   </div>
-                </div>
-              </form>
+                </form>
+              </WinterPanel>
 
-              {/* Participants Roster */}
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-[#DC2626]" aria-hidden="true" />
-                    <h2 className="text-base font-bold text-[#0F172A]">
-                      Participants &amp; Private Reveal Links
-                    </h2>
-                  </div>
-                  <span className="text-xs font-medium text-[#64748B]">
-                    {group.participants.length} total
-                  </span>
-                </div>
-
-                {/* Add Participant */}
+              <WinterPanel
+                title="Participants & Reveal Links"
+                badge={`${group.participants.length} total`}
+                icon={Users}
+                decoration="gift"
+              >
                 <form
                   onSubmit={handleAddParticipant}
-                  className="mt-4 flex flex-col gap-2 sm:flex-row"
+                  className="flex flex-col gap-2 sm:flex-row"
                 >
                   <input
                     type="text"
                     value={newParticipantName}
                     onChange={(e) => setNewParticipantName(e.target.value)}
                     placeholder="Friend's name"
-                    className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8]"
+                    className="snow-input flex-1"
                   />
                   <input
                     type="text"
                     value={newParticipantCity}
                     onChange={(e) => setNewParticipantCity(e.target.value)}
                     placeholder="City (e.g. Portland, OR)"
-                    className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8]"
+                    className="snow-input flex-1"
                   />
-                  <button
+                  <FestiveButton
                     type="submit"
+                    variant="snow"
+                    size="sm"
                     disabled={busy || !newParticipantName.trim()}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E293B] disabled:opacity-40"
+                    className="shrink-0"
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Add
-                  </button>
+                  </FestiveButton>
                 </form>
 
-                {/* Participant List */}
-                <ul className="mt-5 divide-y divide-[#E2E8F0]">
-                  {group.participants.map((p) => {
-                    const isDropped = p.status === 'dropped';
-                    return (
-                      <li
-                        key={p.id}
-                        className={`flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center ${
-                          isDropped ? 'opacity-60' : ''
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`text-sm font-bold text-[#0F172A] ${
-                                isDropped ? 'line-through' : ''
-                              }`}
-                            >
-                              {p.name}
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded-md bg-[#F8FAFC] px-2 py-0.5 text-xs text-[#475569] border border-[#E2E8F0]">
-                              <MapPin className="h-3 w-3 text-[#64748B]" aria-hidden="true" />
-                              {p.city || 'Remote'}
-                            </span>
-
-                            {isDropped ? (
-                              <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-[#DC2626] border border-red-200">
-                                Dropped Out
+                {group.participants.length === 0 ? (
+                  <div className="mt-5">
+                    <EmptyState
+                      icon={Users}
+                      title="No participants yet"
+                      description="Add at least 3 active participants above to run a Secret Santa draw."
+                    />
+                  </div>
+                ) : (
+                  <ul className="mt-5 space-y-2.5">
+                    {group.participants.map((p) => {
+                      const isDropped = p.status === 'dropped';
+                      return (
+                        <li
+                          key={p.id}
+                          className={`flex flex-col justify-between gap-3 rounded-xl border border-[#A9C9DB]/10 bg-[#111B2A] p-3.5 sm:flex-row sm:items-center ${
+                            isDropped ? 'opacity-60' : ''
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`text-sm font-semibold text-[#F3F5F7] ${
+                                  isDropped ? 'line-through' : ''
+                                }`}
+                              >
+                                {p.name}
                               </span>
-                            ) : group.status === 'drawn' ? (
-                              p.hasUpdatedMatch ? (
-                                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-[#D97706] border border-amber-200">
-                                  Envelope Updated
+                              <span className="inline-flex items-center gap-1 rounded-md border border-[#A9C9DB]/15 bg-[#172638] px-2 py-0.5 text-xs text-[#AAB5C3]">
+                                <MapPin className="h-3 w-3 text-[#A9C9DB]" aria-hidden="true" />
+                                {p.city || 'Remote'}
+                              </span>
+
+                              {isDropped ? (
+                                <span className="rounded-full border border-[#BD454B]/40 bg-[#BD454B]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#F4E9D7]">
+                                  Dropped Out
                                 </span>
-                              ) : p.revealedAt ? (
-                                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-[#059669] border border-emerald-200">
-                                  Opened
-                                </span>
-                              ) : (
-                                <span className="rounded-full bg-[#F8FAFC] px-2.5 py-0.5 text-xs font-semibold text-[#475569] border border-[#E2E8F0]">
-                                  Sealed
-                                </span>
-                              )
-                            ) : null}
+                              ) : group.status === 'drawn' ? (
+                                p.hasUpdatedMatch ? (
+                                  <span className="rounded-full border border-[#D9B66E]/35 bg-[#D9B66E]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#F4E9D7]">
+                                    Envelope Updated
+                                  </span>
+                                ) : p.revealedAt ? (
+                                  <span className="rounded-full border border-[#2E7261]/55 bg-[#21453B]/55 px-2.5 py-0.5 text-[11px] font-semibold text-[#9DE0CC]">
+                                    Opened
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-semibold text-[#AAB5C3]">
+                                    Sealed
+                                  </span>
+                                )
+                              ) : null}
+                            </div>
+
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#AAB5C3]">
+                              <span>
+                                Token:{' '}
+                                <code className="rounded border border-[#A9C9DB]/20 bg-[#172638] px-1.5 py-0.5 font-mono font-semibold text-[#F4E9D7]">
+                                  {p.token}
+                                </code>
+                              </span>
+                              <span>·</span>
+                              <span>{p.wishlistCount} wishlist items</span>
+                              {group.status === 'drawn' && !isDropped && (
+                                <>
+                                  <span>·</span>
+                                  <span className="capitalize">Gift: {p.giftStatus}</span>
+                                </>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
-                            <span>
-                              Token:{' '}
-                              <code className="rounded bg-[#F1F5F9] px-1.5 py-0.5 font-semibold text-[#0F172A]">
-                                {p.token}
-                              </code>
-                            </span>
-                            <span>·</span>
-                            <span>{p.wishlistCount} wishlist items</span>
-                            {group.status === 'drawn' && !isDropped && (
+                          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                            {!isDropped && (
                               <>
-                                <span>·</span>
-                                <span className="capitalize">Gift: {p.giftStatus}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => void copyRevealLink(p.token)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#A9C9DB]/20 bg-[#172638] px-2.5 py-1.5 text-xs font-semibold text-[#AAB5C3] hover:text-[#F3F5F7]"
+                                >
+                                  {copiedToken === p.token ? (
+                                    <>
+                                      <Check className="h-3.5 w-3.5 text-[#7AD0B8]" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3.5 w-3.5" />
+                                      Copy Link
+                                    </>
+                                  )}
+                                </button>
+
+                                <Link
+                                  to={`/reveal?code=${encodeURIComponent(group.code)}&token=${encodeURIComponent(p.token)}`}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#2E7261]/55 bg-[#21453B]/45 px-2.5 py-1.5 text-xs font-semibold text-[#9DE0CC] hover:bg-[#21453B]/75"
+                                >
+                                  Open
+                                  <ExternalLink className="h-3 w-3" />
+                                </Link>
                               </>
                             )}
-                          </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                          {!isDropped && (
-                            <>
+                            {group.status === 'setup' && !isDropped && (
                               <button
                                 type="button"
-                                onClick={() => void copyRevealLink(p.token)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]"
+                                onClick={() => void handleRemoveParticipant(p.id)}
+                                disabled={busy}
+                                aria-label={`Remove ${p.name}`}
+                                className="inline-flex items-center rounded-lg border border-[#A9C9DB]/15 p-1.5 text-[#AAB5C3] hover:border-[#BD454B]/45 hover:bg-[#BD454B]/20 hover:text-[#F4E9D7]"
                               >
-                                {copiedToken === p.token ? (
-                                  <>
-                                    <Check className="h-3.5 w-3.5 text-[#059669]" aria-hidden="true" />
-                                    Copied
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                    Copy Link
-                                  </>
-                                )}
+                                <Trash2 className="h-3.5 w-3.5" />
                               </button>
+                            )}
 
-                              <Link
-                                to={`/reveal?code=${encodeURIComponent(group.code)}&token=${encodeURIComponent(p.token)}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#059669] hover:bg-emerald-50"
+                            {group.status === 'drawn' && !isDropped && (
+                              <button
+                                type="button"
+                                onClick={() => void handleMarkDropout(p.id, p.name)}
+                                disabled={busy}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#D9B66E]/35 bg-[#D9B66E]/15 px-2.5 py-1.5 text-xs font-semibold text-[#F4E9D7] hover:bg-[#D9B66E]/25 disabled:opacity-40"
                               >
-                                Open
-                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                              </Link>
-                            </>
-                          )}
-
-                          {group.status === 'setup' && !isDropped && (
-                            <button
-                              type="button"
-                              onClick={() => void handleRemoveParticipant(p.id)}
-                              disabled={busy}
-                              aria-label={`Remove ${p.name}`}
-                              className="inline-flex items-center rounded-lg border border-[#E2E8F0] p-1.5 text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-[#DC2626]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-
-                          {group.status === 'drawn' && !isDropped && (
-                            <button
-                              type="button"
-                              onClick={() => void handleMarkDropout(p.id, p.name)}
-                              disabled={busy}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-[#D97706] hover:bg-amber-100 disabled:opacity-40"
-                            >
-                              <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
-                              Dropout
-                            </button>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+                                <UserMinus className="h-3.5 w-3.5" />
+                                Dropout
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </WinterPanel>
             </div>
 
-            {/* Right Column: Off-Limits Pairs + Draw & Dropout Repair */}
             <div className="space-y-6 lg:col-span-5">
-              {/* Off-Limits Rules */}
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <ArrowLeftRight className="h-4 w-4 text-[#D97706]" aria-hidden="true" />
-                    <h2 className="text-base font-bold text-[#0F172A]">Off-Limits Pairs</h2>
-                  </div>
-                  <span className="text-xs font-medium text-[#64748B]">
-                    {group.exclusions.length} rules
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-[#475569]">
+              <WinterPanel
+                title="Off-Limits Pairs"
+                badge={`${group.exclusions.length} rules`}
+                icon={ArrowLeftRight}
+                decoration="candy"
+              >
+                <p className="text-xs text-[#AAB5C3]">
                   Block partners, households, or previous-year matches from drawing one another.
                 </p>
 
@@ -935,7 +915,7 @@ export const AdminPage: React.FC = () => {
                       aria-label="First participant"
                       value={ruleFromId}
                       onChange={(e) => setRuleFromId(e.target.value)}
-                      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#0F172A]"
+                      className="snow-input text-xs"
                     >
                       {activeParticipants.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -947,7 +927,7 @@ export const AdminPage: React.FC = () => {
                       aria-label="Second participant"
                       value={ruleToId}
                       onChange={(e) => setRuleToId(e.target.value)}
-                      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#0F172A]"
+                      className="snow-input text-xs"
                     >
                       {activeParticipants.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -962,61 +942,61 @@ export const AdminPage: React.FC = () => {
                       aria-label="Direction"
                       value={ruleBidirectional ? 'both' : 'one'}
                       onChange={(e) => setRuleBidirectional(e.target.value === 'both')}
-                      className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-[#0F172A]"
+                      className="snow-input w-auto text-xs"
                     >
-                      <option value="both">↔ Mutual (neither draws the other)</option>
-                      <option value="one">→ One-way (first cannot draw second)</option>
+                      <option value="both">↔ Mutual</option>
+                      <option value="one">→ One-way</option>
                     </select>
                     <input
                       type="text"
                       value={ruleReason}
                       onChange={(e) => setRuleReason(e.target.value)}
                       placeholder="Reason (e.g. Partners)"
-                      className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] placeholder:text-[#94A3B8]"
+                      className="snow-input min-w-0 flex-1 text-xs"
                     />
                   </div>
 
-                  <button
+                  <FestiveButton
                     type="submit"
+                    variant="ice"
+                    size="sm"
                     disabled={busy || activeParticipants.length < 2}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F1F5F9] disabled:opacity-40"
+                    className="w-full"
                   >
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Plus className="h-3.5 w-3.5" />
                     Add Off-Limits Rule
-                  </button>
+                  </FestiveButton>
                 </form>
 
-                {/* Feasibility Callout */}
                 {!feasibility.feasible && (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-[#B91C1C]">
+                  <div className="mt-4 rounded-xl border border-[#BD454B]/45 bg-[#BD454B]/20 p-3 text-xs text-[#F4E9D7]">
                     {feasibility.issues[0]}
                   </div>
                 )}
 
-                {/* Rules List */}
                 <ul className="mt-4 space-y-2">
                   {group.exclusions.length === 0 ? (
-                    <li className="rounded-xl border border-dashed border-[#E2E8F0] p-3 text-center text-xs text-[#64748B]">
+                    <li className="rounded-xl border border-dashed border-[#A9C9DB]/20 bg-[#111B2A] p-3 text-center text-xs text-[#AAB5C3]">
                       No pair exclusions added yet (self-matches are always blocked).
                     </li>
                   ) : (
                     group.exclusions.map((rule) => (
                       <li
                         key={rule.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-xl border border-[#A9C9DB]/10 bg-[#111B2A] px-3 py-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <span className="font-semibold text-[#0F172A]">
+                          <span className="font-semibold text-[#F3F5F7]">
                             {participantNameMap.get(rule.fromId) ?? rule.fromId}
                           </span>{' '}
-                          <span className="text-[#DC2626] font-bold">
+                          <span className="font-bold text-[#BD454B]">
                             {rule.bidirectional ? '↔' : '→'}
                           </span>{' '}
-                          <span className="font-semibold text-[#0F172A]">
+                          <span className="font-semibold text-[#F3F5F7]">
                             {participantNameMap.get(rule.toId) ?? rule.toId}
                           </span>
                           {rule.reason && (
-                            <span className="ml-1.5 text-[#64748B]">({rule.reason})</span>
+                            <span className="ml-1.5 text-[#AAB5C3]">({rule.reason})</span>
                           )}
                         </div>
                         <button
@@ -1024,77 +1004,66 @@ export const AdminPage: React.FC = () => {
                           onClick={() => void handleRemoveExclusion(rule.id)}
                           disabled={busy}
                           aria-label="Delete exclusion rule"
-                          className="rounded p-1 text-[#64748B] hover:bg-red-50 hover:text-[#DC2626]"
+                          className="rounded p-1 text-[#AAB5C3] hover:bg-[#BD454B]/20 hover:text-[#F4E9D7]"
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </li>
                     ))
                   )}
                 </ul>
-              </div>
+              </WinterPanel>
 
-              {/* Draw Controls & Zero-Spoil Repair Log */}
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-6 shadow-sm space-y-4">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#DC2626]" aria-hidden="true" />
-                  <h2 className="text-base font-bold text-[#0F172A]">
-                    Draw Engine &amp; Dropout Repair
-                  </h2>
-                </div>
-
-                <p className="text-xs leading-relaxed text-[#475569]">
+              <WinterPanel
+                title="Draw Engine & Dropout Repair"
+                icon={Sparkles}
+                decoration="ornament"
+              >
+                <p className="text-xs leading-relaxed text-[#AAB5C3]">
                   {group.status === 'drawn'
-                    ? 'Draw is live and sealed. If someone drops out late, click "Dropout" next to their name to bridge or minimally swap their links without revealing any matches.'
+                    ? 'Draw is live and sealed. If someone drops out late, click "Dropout" next to their name to bridge or minimally swap links without revealing any matches.'
                     : 'Run the constraint-satisfying solver to seal private matches for every active participant.'}
                 </p>
 
-                <button
+                <FestiveButton
                   type="button"
+                  variant="crimson"
                   onClick={() => void handleRunDraw()}
                   disabled={busy || !feasibility.feasible}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#B91C1C] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-4 w-full"
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  <RefreshCw className="h-4 w-4" />
                   {group.status === 'drawn' ? 'Re-Run Fresh Valid Draw' : 'Run Valid Draw Now'}
-                </button>
+                </FestiveButton>
 
-                {/* Zero-Spoil Repair Logs */}
                 {group.repairLogs.length > 0 && (
-                  <div className="space-y-2.5 pt-2 border-t border-[#E2E8F0]">
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#475569]">
-                      Zero-Spoil Dropout Repair Log
+                  <div className="mt-4 space-y-2.5 border-t border-[#A9C9DB]/10 pt-4">
+                    <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#A9C9DB]">
+                      Zero-Spoil Repair Log
                     </p>
                     {group.repairLogs.map((log) => (
-                      <div
-                        key={log.id}
-                        className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#0F172A]">
+                      <ChristmasCard key={log.id} className="space-y-1.5 p-3.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[#F3F5F7]">
                             Dropout: {log.droppedParticipantName}
                           </span>
-                          <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-semibold text-[#D97706] border border-amber-200">
+                          <span className="rounded-full border border-[#A9C9DB]/25 bg-[#172638] px-2 py-0.5 text-[10px] font-semibold text-[#A9C9DB]">
                             {log.strategy === 'direct-bridge'
                               ? 'Direct Bridge (1 edge)'
                               : 'Minimal Swap'}
                           </span>
                         </div>
-                        <p className="leading-relaxed text-[#475569]">{log.summary}</p>
-                        <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-semibold text-[#0F172A]">
-                          <span className="text-[#D97706]">
-                            {log.affectedCount} refreshed
-                          </span>
-                          <span className="text-[#059669]">
-                            {log.preservedCount} untouched
-                          </span>
-                          <span className="text-[#475569]">0 exposed</span>
+                        <p className="leading-relaxed text-[#AAB5C3]">{log.summary}</p>
+                        <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-semibold">
+                          <span className="text-[#F4E9D7]">{log.affectedCount} refreshed</span>
+                          <span className="text-[#9DE0CC]">{log.preservedCount} untouched</span>
+                          <span className="text-[#AAB5C3]">0 exposed</span>
                         </div>
-                      </div>
+                      </ChristmasCard>
                     ))}
                   </div>
                 )}
-              </div>
+              </WinterPanel>
             </div>
           </div>
         </>
