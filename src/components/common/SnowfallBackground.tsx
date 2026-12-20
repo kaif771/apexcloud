@@ -17,7 +17,7 @@ interface Flake {
 export const SnowfallBackground: React.FC<SnowfallBackgroundProps> = ({
   density = 'subtle',
 }) => {
-  const count = density === 'off' ? 0 : density === 'subtle' ? 14 : 22;
+  const count = density === 'off' ? 0 : density === 'subtle' ? 16 : 26;
 
   const flakes = useMemo<Flake[]>(() => {
     return Array.from({ length: count }, (_, idx) => {
@@ -25,10 +25,10 @@ export const SnowfallBackground: React.FC<SnowfallBackgroundProps> = ({
       return {
         id: idx,
         left: `${(idx * 6.8 + (seed % 7)) % 100}%`,
-        size: 2 + (idx % 2),
-        duration: 16 + (idx % 10),
+        size: 3 + (idx % 4),
+        duration: 14 + (idx % 10),
         delay: -1 * (idx % 14),
-        opacity: 0.12 + (idx % 3) * 0.06,
+        opacity: 0.45 + (idx % 3) * 0.18,
       };
     });
   }, [count]);
@@ -51,7 +51,7 @@ export const SnowfallBackground: React.FC<SnowfallBackgroundProps> = ({
             animationDuration: `${flake.duration}s`,
             animationDelay: `${flake.delay}s`,
           }}
-          className="snow-flake absolute top-0 rounded-full bg-[#F4E9D7]"
+          className="snow-flake absolute top-0 rounded-full bg-white shadow-[0_0_4px_rgba(255,255,255,0.9)]"
         />
       ))}
     </div>

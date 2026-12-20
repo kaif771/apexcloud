@@ -23,18 +23,18 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   ];
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#A9C9DB]/20 bg-[#111B2A]">
+    <div className="overflow-hidden rounded-xl border-2 border-[#1E4652] bg-white shadow-[4px_4px_0_#8ABEC2]">
       <div
         aria-hidden="true"
-        className="h-[4px] w-full bg-gradient-to-r from-[#F4E9D7]/75 via-[#A9C9DB]/50 to-[#F4E9D7]/75"
+        className="h-[5px] w-full bg-gradient-to-r from-[#CBECE9] via-[#D9A73E]/60 to-[#CBECE9]"
       />
-      <div className="p-4">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#A9C9DB]">
-            <Clock className="h-3.5 w-3.5" />
+      <div className="p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1E4652]">
+            <Clock className="h-4 w-4 text-[#C8353B]" />
             <span>{label}</span>
           </div>
-          <span className="rounded-full border border-[#F4E9D7]/20 bg-[#172638] px-2.5 py-0.5 text-[10px] font-medium text-[#F4E9D7]">
+          <span className="rounded-full border-2 border-[#C49027] bg-[#FFF4D4] px-2.5 py-0.5 text-xs font-bold text-[#6B4700]">
             {isComplete ? 'Exchange Live' : 'Dec 24 · 20:00 UTC'}
           </span>
         </div>
@@ -43,16 +43,16 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           {units.map((unit) => (
             <div
               key={unit.key}
-              className="flex flex-col items-center justify-center rounded-xl border border-[#A9C9DB]/10 bg-[#172638] py-2.5"
+              className="flex flex-col items-center justify-center rounded-lg border-2 border-[#7FB7BC] bg-[#F2F8FA] py-3"
             >
               <span
-                className={`font-mono font-semibold tabular-nums text-[#F4E9D7] ${
-                  compact ? 'text-lg' : 'text-xl sm:text-2xl'
+                className={`font-mono font-extrabold tabular-nums text-[#0F2937] ${
+                  compact ? 'text-xl' : 'text-2xl sm:text-3xl'
                 }`}
               >
                 {String(unit.value).padStart(2, '0')}
               </span>
-              <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-[#AAB5C3]">
+              <span className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#36525E]">
                 {unit.key}
               </span>
             </div>

@@ -68,7 +68,7 @@ export const AdminLayout: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#080F1C] text-[#F3F5F7]">
+    <div className="sky-grid-bg relative flex min-h-screen text-[#18384A]">
       <SnowfallBackground density={adminSettings.snowDensity === 'off' ? 'off' : 'subtle'} />
       <Sidebar
         variant="admin"

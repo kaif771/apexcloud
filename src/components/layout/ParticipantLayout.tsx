@@ -69,7 +69,7 @@ export const ParticipantLayout: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen bg-[#080F1C] bg-winter-radial text-[#F3F5F7]">
+    <div className="sky-grid-bg relative flex min-h-screen text-[#18384A]">
       <SnowfallBackground density={adminSettings.snowDensity} showDecorations />
       <Sidebar
         variant="participant"

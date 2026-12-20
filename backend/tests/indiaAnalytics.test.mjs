@@ -11,6 +11,7 @@ test('matchIndianCity resolves verified Indian cities and aliases', () => {
   assert.deepEqual(matchIndianCity('Bangalore'), { city: 'Bengaluru', state: 'Karnataka' });
   assert.deepEqual(matchIndianCity('New Delhi'), { city: 'Delhi', state: 'Delhi' });
   assert.equal(matchIndianCity('Seattle, WA'), null);
+  assert.equal(matchIndianCity('Goalpara, Assam'), null);
   assert.equal(matchIndianCity(''), null);
 });
 

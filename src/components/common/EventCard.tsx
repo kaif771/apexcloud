@@ -15,19 +15,19 @@ interface EventCardProps {
 const STATUS_BADGE: Record<ExchangeEvent['status'], { label: string; classes: string }> = {
   active: {
     label: 'Active Exchange',
-    classes: 'border-[#2E7261]/55 bg-[#21453B]/55 text-[#9DE0CC]',
+    classes: 'border-[#73B8A3] bg-[#E4F6F0] text-[#1E5C4B]',
   },
   matching_open: {
     label: 'Matching Open',
-    classes: 'border-[#A9C9DB]/35 bg-[#111B2A] text-[#A9C9DB]',
+    classes: 'border-[#355F63] bg-[#C8EFED] text-[#18384A]',
   },
   upcoming: {
     label: 'Upcoming',
-    classes: 'border-[#D9B66E]/35 bg-[#D9B66E]/10 text-[#D9B66E]',
+    classes: 'border-[#C49A45] bg-[#FFF6DC] text-[#7A5710]',
   },
   completed: {
     label: 'Completed',
-    classes: 'border-white/15 bg-white/5 text-[#AAB5C3]',
+    classes: 'border-[#9FD1CE] bg-[#EFFBFC] text-[#55717A]',
   },
 };
 
@@ -41,7 +41,7 @@ export const EventCard: React.FC<EventCardProps> = ({
   const status = STATUS_BADGE[event.status];
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-[#A9C9DB]/15 bg-[#172638] shadow-winter transition hover:border-[#A9C9DB]/35">
+    <div className="flex flex-col overflow-hidden rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] shadow-[5px_5px_0_#8BC5CA] transition hover:-translate-y-0.5">
       <SnowHeader
         size="compact"
         badge={event.code}
@@ -85,14 +85,14 @@ export const EventCard: React.FC<EventCardProps> = ({
 
         <div className="mt-4 border-t border-[#A9C9DB]/10 pt-3.5">
           <div className="mb-1.5 flex items-center justify-between text-xs">
-            <span className="text-[#AAB5C3]">Wishlist completion</span>
-            <span className="font-mono font-medium text-[#F4E9D7]">
+            <span className="font-medium text-[#55717A]">Wishlist completion</span>
+            <span className="font-mono font-bold text-[#18384A]">
               {event.wishlistCompletionRate}%
             </span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#111B2A]">
+          <div className="h-2 w-full overflow-hidden rounded-full border border-[#355F63]/40 bg-[#EFFBFC]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#A9C9DB] to-[#F4E9D7]"
+              className="h-full rounded-full bg-gradient-to-r from-[#2E7261] to-[#8BC5CA]"
               style={{ width: `${event.wishlistCompletionRate}%` }}
             />
           </div>
@@ -126,7 +126,7 @@ export const EventCard: React.FC<EventCardProps> = ({
             <button
               type="button"
               onClick={onAction}
-              className="mt-3.5 w-full rounded-xl border border-[#F4E9D7]/20 bg-[#BD454B] py-2 text-xs font-semibold text-[#F3F5F7] transition hover:bg-[#9E3439]"
+              className="mt-3.5 w-full rounded-md border-2 border-[#7E3033] bg-[#D94B4B] py-2 text-xs font-bold text-[#FFFDF2] shadow-[3px_3px_0_#7E3033] transition hover:-translate-y-0.5 hover:bg-[#B83A45]"
             >
               {actionLabel}
             </button>

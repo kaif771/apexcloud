@@ -21,16 +21,18 @@ export const ChristmasCard: React.FC<ChristmasCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative overflow-hidden rounded-md border-2 border-[#355F63] bg-[#FFFDF2] text-[#18384A] shadow-[4px_4px_0_#B6DDE0] transition duration-200 ${
+      className={`relative overflow-hidden rounded-lg border-2 border-[#355F63] bg-white text-[#0F2937] shadow-[4px_4px_0_#B6DDE0] transition duration-200 ${
+        frostCap ? 'pt-[5px]' : ''
+      } ${
         interactive
-          ? 'cursor-pointer hover:-translate-y-0.5 hover:border-[#A9C9DB]/35 hover:shadow-ice'
+          ? 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#8BC5CA]'
           : ''
       } ${className}`}
     >
       {frostCap && (
         <div
           aria-hidden="true"
-          className="h-[4px] w-full bg-gradient-to-r from-[#F4E9D7]/70 via-[#A9C9DB]/45 to-[#F4E9D7]/70"
+          className="pointer-events-none absolute left-0 right-0 top-0 h-[5px] bg-gradient-to-r from-[#CBECE9] via-[#EFFBFC] to-[#CBECE9]"
         />
       )}
       {children}

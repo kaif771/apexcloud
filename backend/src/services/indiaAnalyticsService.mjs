@@ -31,11 +31,28 @@ export const INDIAN_CITY_CATALOG = [
   { city: 'Imphal', state: 'Manipur', aliases: ['imphal'] },
 ];
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function sanitizeEventLabel(raw) {
+  const cleaned = String(raw || 'Holiday Exchange')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[redacted]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .trim();
+  return cleaned.slice(0, 80) || 'Holiday Exchange';
+}
+
 export function matchIndianCity(rawCity) {
   const normalized = String(rawCity || '').trim().toLowerCase();
   if (!normalized) return null;
   for (const entry of INDIAN_CITY_CATALOG) {
-    if (entry.aliases.some((alias) => normalized.includes(alias))) {
+    if (
+      entry.aliases.some((alias) => {
+        const pattern = new RegExp(`\\b${escapeRegex(alias)}\\b`, 'i');
+        return pattern.test(normalized);
+      })
+    ) {
       return { city: entry.city, state: entry.state };
     }
   }
@@ -52,8 +69,8 @@ export function aggregateIndiaCityStats(groups = []) {
   let mappedParticipantsCount = 0;
   let unmappedParticipantsCount = 0;
 
-  for (const group of groups) {
-    const groupName = String(group?.name || 'Holiday Exchange').trim();
+  for (const group of Array.isArray(groups) ? groups : []) {
+    const groupName = sanitizeEventLabel(group?.name);
     const groupStatus = String(group?.status || 'open');
     const participants = Array.isArray(group?.participants) ? group.participants : [];
 

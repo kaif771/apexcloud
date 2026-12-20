@@ -57,7 +57,7 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#080F1C] bg-winter-radial px-4 py-10">
+    <div className="sky-grid-bg relative flex min-h-screen items-center justify-center px-4 py-10 text-[#18384A]">
       <SnowfallBackground density="normal" showDecorations />
 
       <div className="relative z-10 grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12">
@@ -68,29 +68,29 @@ export const LoginPage: React.FC = () => {
         >
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#AAB5C3] transition hover:text-[#F4E9D7]"
+            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#355F63] bg-[#FFFDF2] px-3.5 py-1.5 text-xs font-bold text-[#18384A] shadow-[3px_3px_0_#8BC5CA] transition hover:-translate-y-0.5 hover:bg-[#C8EFED]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Winter Village
           </Link>
 
-          <div className="overflow-hidden rounded-2xl border border-[#A9C9DB]/20 bg-[#101D30] shadow-winter">
+          <div className="overflow-hidden rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] shadow-[5px_5px_0_#8BC5CA]">
             <img
               src={winterVillageHero}
               alt="Winter Wonderland Village"
-              className="h-44 w-full object-cover object-center sm:h-52"
+              className="h-44 w-full border-b-2 border-[#355F63] object-cover object-center sm:h-52"
             />
             <div className="space-y-2 p-5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A9C9DB]/25 bg-[#172638] px-3 py-1 text-[11px] font-medium text-[#F4E9D7]">
-                <Snowflake className="h-3 w-3 text-[#A9C9DB]" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#355F63] bg-[#EFFBFC] px-3 py-1 text-[11px] font-bold text-[#18384A]">
+                <Snowflake className="h-3 w-3 text-[#355F63]" />
                 Demo Session · Cognito Not Connected
               </span>
-              <h1 className="font-display text-3xl font-semibold text-[#F3F5F7]">
+              <h1 className="font-display text-3xl font-black text-[#18384A]">
                 Secret Santa, Sorted
               </h1>
-              <p className="text-xs leading-relaxed text-[#AAB5C3]">
+              <p className="text-xs font-medium leading-relaxed text-[#55717A]">
                 Pick a demo portal role below to explore the cozy Participant Portal or Organizer
-                Dashboard with the 3D World Globe.
+                Dashboard with the 3D India Network and Live Draw Console.
               </p>
             </div>
           </div>
@@ -99,13 +99,13 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleQuickDemo('participant')}
-              className="rounded-2xl border border-[#A9C9DB]/25 bg-[#172638] p-4 text-left transition hover:border-[#F4E9D7]/45"
+              className="rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] p-4 text-left shadow-[4px_4px_0_#8BC5CA] transition hover:-translate-y-0.5 hover:bg-[#E4F6F0]"
             >
-              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#A9C9DB]">
+              <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#1E5C4B]">
                 <Sparkles className="h-4 w-4" />
                 Participant Portal
               </span>
-              <span className="mt-1 block text-xs text-[#AAB5C3]">
+              <span className="mt-1 block text-xs font-medium text-[#55717A]">
                 Countdown, Mystery Missions, Wishlist &amp; Gift Genie.
               </span>
             </button>
@@ -113,14 +113,14 @@ export const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleQuickDemo('admin')}
-              className="rounded-2xl border border-[#BD454B]/35 bg-[#172638] p-4 text-left transition hover:border-[#BD454B]/65"
+              className="rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] p-4 text-left shadow-[4px_4px_0_#8BC5CA] transition hover:-translate-y-0.5 hover:bg-[#FDECEE]"
             >
-              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#E58A8F]">
+              <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#9E2D33]">
                 <Shield className="h-4 w-4" />
                 Admin Dashboard
               </span>
-              <span className="mt-1 block text-xs text-[#AAB5C3]">
-                3D Globe, Events, Matching &amp; Live AWS Draw.
+              <span className="mt-1 block text-xs font-medium text-[#55717A]">
+                3D India Map, Events, Matching &amp; Live Draw.
               </span>
             </button>
           </div>
@@ -134,7 +134,7 @@ export const LoginPage: React.FC = () => {
         >
           <WinterPanel
             title="Sign in to the Exchange"
-            subtitle="Demo authentication for UI preview — not a secure production login."
+            subtitle="Demo authentication for UI preview — real API access uses hashed keys & tokens."
             icon={KeyRound}
             decoration="ornament"
             headerSize="hero"
@@ -142,21 +142,21 @@ export const LoginPage: React.FC = () => {
           >
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#AAB5C3]">
+                <label className="mb-1.5 block text-xs font-bold text-[#355F63]">
                   Portal Role (Demo Selector)
                 </label>
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#A9C9DB]/15 bg-[#111B2A] p-1">
+                <div className="grid grid-cols-2 gap-2 rounded-lg border-2 border-[#9FD1CE] bg-[#EFFBFC] p-1">
                   {(['participant', 'admin'] as UserRole[]).map((role) => (
                     <button
                       key={role}
                       type="button"
                       onClick={() => setSelectedRole(role)}
-                      className={`rounded-lg py-2 text-xs font-semibold transition ${
+                      className={`rounded-md py-2 text-xs font-bold transition ${
                         selectedRole === role
                           ? role === 'admin'
-                            ? 'bg-[#BD454B] text-[#F3F5F7]'
-                            : 'bg-[#F4E9D7] text-[#080F1C]'
-                          : 'text-[#AAB5C3] hover:text-[#F3F5F7]'
+                            ? 'border-2 border-[#7E3033] bg-[#D94B4B] text-[#FFFDF2] shadow-[2px_2px_0_#7E3033]'
+                            : 'border-2 border-[#355F63] bg-[#C8EFED] text-[#18384A] shadow-[2px_2px_0_#355F63]'
+                          : 'border-2 border-transparent text-[#55717A] hover:text-[#18384A]'
                       }`}
                     >
                       {role === 'participant' ? 'Participant Portal' : 'Admin Dashboard'}
@@ -168,7 +168,7 @@ export const LoginPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="login-email"
-                  className="mb-1.5 block text-xs font-medium text-[#AAB5C3]"
+                  className="mb-1.5 block text-xs font-bold text-[#355F63]"
                 >
                   Email Address
                 </label>
@@ -185,7 +185,7 @@ export const LoginPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="login-password"
-                  className="mb-1.5 block text-xs font-medium text-[#AAB5C3]"
+                  className="mb-1.5 block text-xs font-bold text-[#355F63]"
                 >
                   Demo Passphrase
                 </label>
@@ -212,14 +212,17 @@ export const LoginPage: React.FC = () => {
               </FestiveButton>
             </form>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#A9C9DB]/10 pt-4 text-xs text-[#AAB5C3]">
-              <Link to="/register" className="text-[#A9C9DB] hover:underline">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#9FD1CE] pt-4 text-xs font-bold">
+              <Link to="/register" className="text-[#355F63] hover:text-[#D94B4B] hover:underline">
                 Create demo account
               </Link>
-              <Link to="/join/AURORA-26" className="text-[#F4E9D7] hover:underline">
-                Join AURORA-26
+              <Link
+                to="/join/WINTER-24"
+                className="text-[#6B4700] hover:text-[#C8353B] hover:underline"
+              >
+                Join WINTER-24
               </Link>
-              <Link to="/reveal" className="text-[#9DE0CC] hover:underline">
+              <Link to="/reveal" className="text-[#1E5C4B] hover:text-[#D94B4B] hover:underline">
                 Have a Secret Token?
               </Link>
             </div>

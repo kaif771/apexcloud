@@ -47,10 +47,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               onConfirm();
               onClose();
             }}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`rounded-md border-2 px-4 py-2 text-xs font-bold transition ${
               destructive
-                ? 'bg-festive-red text-white hover:bg-festive-crimson'
-                : 'bg-champagne-400 text-midnight-950 hover:brightness-110'
+                ? 'border-[#7E3033] bg-[#D94B4B] text-[#FFFDF2] shadow-[2px_2px_0_#7E3033] hover:bg-[#B83A45]'
+                : 'border-[#7A5710] bg-[#D9B66E] text-[#18384A] shadow-[2px_2px_0_#7A5710] hover:bg-[#E3C892]'
             }`}
           >
             {confirmLabel}

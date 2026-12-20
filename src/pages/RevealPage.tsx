@@ -47,6 +47,7 @@ export const RevealPage: React.FC = () => {
 
   const [codeInput, setCodeInput] = useState(initialCode);
   const [tokenInput, setTokenInput] = useState(initialToken);
+  const [activeToken, setActiveToken] = useState(initialToken);
   const [view, setView] = useState<ParticipantRevealView | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,6 +70,7 @@ export const RevealPage: React.FC = () => {
       try {
         const res = await exchangeClient.fetchRevealView(code, token, markRevealed);
         setView(res);
+        setActiveToken(token.trim().toUpperCase());
         setCityInput(res.me.city);
         setShippingNoteInput(res.me.shippingNote ?? '');
       } catch (err) {
@@ -98,11 +100,11 @@ export const RevealPage: React.FC = () => {
   };
 
   const handleOpenEnvelope = async () => {
-    if (!view) return;
+    if (!view || !activeToken) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await exchangeClient.fetchRevealView(view.group.code, view.me.token, true);
+      const res = await exchangeClient.fetchRevealView(view.group.code, activeToken, true);
       setView(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open envelope.');
@@ -112,13 +114,13 @@ export const RevealPage: React.FC = () => {
   };
 
   const handleGiftStatusChange = async (status: GiftStatus) => {
-    if (!view) return;
+    if (!view || !activeToken) return;
     setBusy(true);
     setError(null);
     try {
       const res = await exchangeClient.updateMyGiftStatus(
         view.group.code,
-        view.me.token,
+        activeToken,
         status,
       );
       setView(res);
@@ -134,14 +136,14 @@ export const RevealPage: React.FC = () => {
     nextWishlist: WishlistItem[],
     message: string,
   ) => {
-    if (!view) return;
+    if (!view || !activeToken) return;
     setBusy(true);
     setError(null);
     setSavedNotice(null);
     try {
       const res = await exchangeClient.updateMyWishlist(
         view.group.code,
-        view.me.token,
+        activeToken,
         nextWishlist,
         shippingNoteInput,
         cityInput,

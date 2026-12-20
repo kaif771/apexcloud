@@ -28,34 +28,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside
-      className={`hidden shrink-0 flex-col border-r border-[#A9C9DB]/15 bg-[#101D30] transition-all duration-200 lg:flex ${
-        collapsed ? 'w-20' : 'w-64'
+      className={`hidden shrink-0 flex-col border-r-2 border-[#355F63] bg-[#EFFBFC] transition-all duration-200 lg:flex ${
+        collapsed ? 'w-20' : 'w-[272px]'
       }`}
     >
       {/* Frosted snow-cap header band */}
-      <div className="relative flex h-16 items-center justify-between gap-2 overflow-hidden border-b border-[#A9C9DB]/15 bg-gradient-to-b from-[#172638] to-[#101D30] px-4">
+      <div className="relative flex h-16 items-center justify-between gap-2 overflow-hidden border-b-2 border-[#355F63] bg-[#E6F6F6] px-4">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-0 right-0 top-0 h-[5px] bg-gradient-to-r from-[#F4E9D7] via-[#E4ECF2] to-[#F4E9D7]"
+          className="pointer-events-none absolute left-0 right-0 top-0 h-[5px] bg-[#FFFDF2]"
         />
         <div className="flex min-w-0 items-center gap-3 pt-1">
           <div
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 ${
               isAdmin
-                ? 'border-[#F4E9D7]/25 bg-[#BD454B] text-[#F4E9D7] shadow-crimson'
-                : 'border-[#A9C9DB]/30 bg-[#111B2A] text-[#A9C9DB]'
+                ? 'border-[#7E3033] bg-[#D94B4B] text-[#FFFDF2] shadow-[2px_2px_0_#355F63]'
+                : 'border-[#355F63] bg-[#C8EFED] text-[#18384A] shadow-[2px_2px_0_#355F63]'
             }`}
           >
             {isAdmin ? <Snowflake className="h-5 w-5" /> : <Sparkles className="h-5 w-5" />}
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="truncate font-display text-sm font-semibold text-[#F3F5F7]">
+              <p className="whitespace-nowrap font-display text-[13px] font-extrabold text-[#0F2937]">
                 Secret Santa, Sorted
               </p>
               <p
-                className={`truncate text-[10px] font-semibold uppercase tracking-[0.14em] ${
-                  isAdmin ? 'text-[#E58A8F]' : 'text-[#A9C9DB]'
+                className={`truncate text-[10px] font-bold uppercase tracking-[0.14em] ${
+                  isAdmin ? 'text-[#B83A45]' : 'text-[#2E7261]'
                 }`}
               >
                 {isAdmin ? 'Organizer Hub' : 'Participant Portal'}
@@ -70,7 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#A9C9DB]/20 bg-[#111B2A] text-[#AAB5C3] transition hover:border-[#F4E9D7]/40 hover:text-[#F3F5F7]"
+            className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border-2 border-[#355F63] bg-[#FFFDF2] text-[#355F63] shadow-[2px_2px_0_#8BC5CA] transition hover:bg-[#C8EFED] hover:text-[#18384A]"
           >
             {collapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -81,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-5" aria-label="Sidebar navigation">
+      <nav className="flex-1 space-y-1.5 px-3 py-5" aria-label="Sidebar navigation">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -93,12 +93,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className={({ isActive }) =>
                 `group flex items-center ${
                   collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
-                } rounded-xl py-2.5 text-sm font-medium transition ${
+                } rounded-md border-2 py-2.5 text-sm font-bold transition ${
                   isActive
                     ? isAdmin
-                      ? 'border border-[#BD454B]/45 bg-[#BD454B]/20 text-[#F4E9D7]'
-                      : 'border border-[#A9C9DB]/35 bg-[#172638] text-[#F4E9D7] shadow-ice'
-                    : 'border border-transparent text-[#AAB5C3] hover:bg-[#172638]/65 hover:text-[#F3F5F7]'
+                      ? 'border-[#7E3033] bg-[#D94B4B] text-[#FFFDF2] shadow-[3px_3px_0_#355F63]'
+                      : 'border-[#355F63] bg-[#C8EFED] text-[#18384A] shadow-[3px_3px_0_#355F63]'
+                    : 'border-transparent text-[#55717A] hover:border-[#9FD1CE] hover:bg-[#FFFDF2] hover:text-[#18384A]'
                 }`
               }
             >
@@ -107,7 +107,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {!collapsed && <span>{item.label}</span>}
               </span>
               {!collapsed && item.badge && (
-                <span className="rounded-full border border-[#A9C9DB]/25 bg-[#111B2A] px-2 py-0.5 font-mono text-[10px] text-[#A9C9DB]">
+                <span className="rounded-full border border-[#355F63] bg-[#FFFDF2] px-2 py-0.5 font-mono text-[10px] font-bold text-[#18384A]">
                   {item.badge}
                 </span>
               )}
@@ -117,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {!collapsed && footerNote && (
-        <div className="m-3 rounded-xl border border-[#A9C9DB]/15 bg-[#111B2A] p-3.5 text-xs leading-relaxed text-[#AAB5C3]">
+        <div className="m-3 rounded-lg border-2 border-[#9FD1CE] bg-[#FFFDF2] p-3.5 text-xs font-medium leading-relaxed text-[#55717A] shadow-[3px_3px_0_#B6DDE0]">
           {footerNote}
         </div>
       )}

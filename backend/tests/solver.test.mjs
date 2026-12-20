@@ -163,17 +163,23 @@ test('repairDrawAfterDropout falls back cleanly when unrevealed edges alone cann
   assertValidBijection(res.assignments, ['p1', 'p2', 'p4', 'p5'], exclusions);
 });
 
-test('sanitizeGroupForOrganizer strictly omits all assignment mappings', () => {
+test('sanitizeGroupForOrganizer strictly omits assignments, keys, tokens, and PII', () => {
   const group = {
     code: 'WINTER-24',
     organizerKey: 'super-secret-key',
+    organizerKeyHash: 'deadbeefhash',
     name: 'Test Group',
     budgetMin: 25,
     budgetMax: 50,
     currency: 'USD',
     exchangeDate: '2026-12-24',
     status: 'drawn',
-    participants: makeParticipants(['Alice', 'Bob', 'Carol']),
+    participants: makeParticipants(['Alice', 'Bob', 'Carol']).map((p) => ({
+      ...p,
+      tokenHash: 'tok-hash-secret',
+      emailHash: 'email-hash-secret',
+      shippingNote: 'Apt 42, Secret Street',
+    })),
     exclusions: [],
     assignments: [
       { giverId: 'p1', recipientId: 'p2' },
@@ -187,6 +193,28 @@ test('sanitizeGroupForOrganizer strictly omits all assignment mappings', () => {
   const serialized = JSON.stringify(sanitized);
   assert.equal('assignments' in sanitized, false);
   assert.equal('organizerKey' in sanitized, false);
+  assert.equal('organizerKeyHash' in sanitized, false);
   assert.equal(serialized.includes('recipientId'), false);
+  assert.equal(serialized.includes('ELF-'), false);
+  assert.equal(serialized.includes('tok-hash-secret'), false);
+  assert.equal(serialized.includes('email-hash-secret'), false);
+  assert.equal(serialized.includes('Secret Street'), false);
   assert.equal(sanitized.assignmentCount, 3);
+});
+
+test('repairDrawAfterDropout rejects already-dropped participants', () => {
+  const participants = makeParticipants(['Alice', 'Bob', 'Carol', 'Dave']);
+  participants[1].status = 'dropped';
+  const res = repairDrawAfterDropout(
+    participants,
+    [],
+    [
+      { giverId: 'p1', recipientId: 'p3' },
+      { giverId: 'p3', recipientId: 'p4' },
+      { giverId: 'p4', recipientId: 'p1' },
+    ],
+    'p2',
+  );
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /already dropped/i);
 });

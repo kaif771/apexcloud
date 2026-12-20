@@ -183,7 +183,7 @@ export const AdminParticipantsPage: React.FC = () => {
                       >
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-champagne-400/35 bg-midnight-800 font-semibold text-champagne-200">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1E4652] bg-[#CBECE9] text-xs font-extrabold text-[#0F2937]">
                               {getInitials(p.name)}
                             </div>
                             <div>
@@ -199,20 +199,20 @@ export const AdminParticipantsPage: React.FC = () => {
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2">
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${badge.style}`}
+                              className={`whitespace-nowrap rounded-full border-2 px-2.5 py-0.5 text-xs font-bold ${badge.style}`}
                             >
                               {badge.label}
                             </span>
-                            <span className="font-mono text-champagne-200">
+                            <span className="font-mono font-bold text-[#1E4652]">
                               {p.wishlistCompletion}%
                             </span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
                           <div className="flex items-center gap-2">
-                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-midnight-950">
+                            <div className="h-2 w-16 overflow-hidden rounded-full border border-[#7FB7BC] bg-[#E6F4F9]">
                               <div
-                                className="h-full rounded-full bg-emerald-400"
+                                className="h-full rounded-full bg-[#1F6A56]"
                                 style={{ width: `${p.missionProgress}%` }}
                               />
                             </div>

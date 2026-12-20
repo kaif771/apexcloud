@@ -9,12 +9,12 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
   label = 'Preparing winter wonderland...',
 }) => {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#A9C9DB]/20 bg-[#172638] px-6 py-12 shadow-winter">
+    <div className="flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] px-6 py-12 shadow-[5px_5px_0_#8BC5CA]">
       <Snowflake
-        className="h-7 w-7 animate-spin text-[#A9C9DB]"
+        className="h-7 w-7 animate-spin text-[#355F63]"
         style={{ animationDuration: '4.2s' }}
       />
-      <p className="text-sm font-medium text-[#AAB5C3]">{label}</p>
+      <p className="text-sm font-bold text-[#55717A]">{label}</p>
     </div>
   );
 };

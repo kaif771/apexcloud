@@ -67,9 +67,41 @@ export interface ExchangeGroup {
   repairLogs: RepairLogEntry[];
 }
 
+export interface IssuedParticipantToken {
+  participantId: string;
+  name: string;
+  city: string;
+  token: string;
+  revealPath: string;
+}
+
+export interface PublicExchangeGroup {
+  code: string;
+  name: string;
+  budgetMin: number;
+  budgetMax: number;
+  currency: string;
+  exchangeDate: string;
+  status: 'setup' | 'drawn';
+  participantCount: number;
+  joinOpen: boolean;
+}
+
+export interface JoinGroupResponse {
+  group: PublicExchangeGroup;
+  participant: {
+    id: string;
+    name: string;
+    city: string;
+    status: ParticipantStatus;
+  };
+  token: string;
+  revealPath: string;
+}
+
 /**
- * Sanitized view returned to the organizer: strictly omits assignments
- * so the organizer never sees who drew whom.
+ * Sanitized view returned to the organizer: strictly omits assignments and
+ * secret participant reveal tokens so the organizer never sees who drew whom.
  */
 export interface SanitizedExchangeGroup {
   code: string;
@@ -80,11 +112,14 @@ export interface SanitizedExchangeGroup {
   exchangeDate: string;
   status: 'setup' | 'drawn';
   drawnAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  version?: number;
+  allowSelfJoin?: boolean;
   participants: Array<{
     id: string;
     name: string;
     city: string;
-    token: string;
     status: ParticipantStatus;
     revealedAt?: string;
     giftStatus: GiftStatus;
@@ -110,7 +145,7 @@ export interface ParticipantRevealView {
     id: string;
     name: string;
     city: string;
-    token: string;
+    token?: string;
     status: ParticipantStatus;
     revealedAt?: string;
     giftStatus: GiftStatus;

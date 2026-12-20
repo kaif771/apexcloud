@@ -9,7 +9,7 @@ function shuffleArray(items) {
   return copy;
 }
 
-export function buildBlockedMap(participantIds, exclusions) {
+export function buildBlockedMap(participantIds, exclusions = []) {
   const activeSet = new Set(participantIds);
   const blocked = new Map();
 
@@ -17,8 +17,8 @@ export function buildBlockedMap(participantIds, exclusions) {
     blocked.set(id, new Set([id]));
   }
 
-  for (const rule of exclusions) {
-    if (!activeSet.has(rule.fromId) || !activeSet.has(rule.toId)) continue;
+  for (const rule of Array.isArray(exclusions) ? exclusions : []) {
+    if (!rule || !activeSet.has(rule.fromId) || !activeSet.has(rule.toId)) continue;
     blocked.get(rule.fromId)?.add(rule.toId);
     if (rule.bidirectional) {
       blocked.get(rule.toId)?.add(rule.fromId);
@@ -61,8 +61,10 @@ function hasCompleteMatching(ids, blocked) {
   return true;
 }
 
-export function analyzeFeasibility(participants, exclusions) {
-  const active = participants.filter((p) => p.status === 'active');
+export function analyzeFeasibility(participants = [], exclusions = []) {
+  const safeParticipants = Array.isArray(participants) ? participants : [];
+  const safeExclusions = Array.isArray(exclusions) ? exclusions : [];
+  const active = safeParticipants.filter((p) => p.status === 'active');
   const activeIds = active.map((p) => p.id);
   const issues = [];
 
@@ -73,7 +75,7 @@ export function analyzeFeasibility(participants, exclusions) {
     return { feasible: false, activeCount: active.length, issues };
   }
 
-  const blocked = buildBlockedMap(activeIds, exclusions);
+  const blocked = buildBlockedMap(activeIds, safeExclusions);
 
   for (const giver of active) {
     const validTargets = activeIds.filter((tid) => isEdgeAllowed(giver.id, tid, blocked));
@@ -102,15 +104,17 @@ export function analyzeFeasibility(participants, exclusions) {
   };
 }
 
-export function generateValidDraw(participants, exclusions) {
-  const diagnostic = analyzeFeasibility(participants, exclusions);
+export function generateValidDraw(participants = [], exclusions = []) {
+  const safeParticipants = Array.isArray(participants) ? participants : [];
+  const safeExclusions = Array.isArray(exclusions) ? exclusions : [];
+  const diagnostic = analyzeFeasibility(safeParticipants, safeExclusions);
   if (!diagnostic.feasible) {
     return { ok: false, reason: diagnostic.issues[0] ?? 'Draw constraints are infeasible.' };
   }
 
-  const active = participants.filter((p) => p.status === 'active');
+  const active = safeParticipants.filter((p) => p.status === 'active');
   const activeIds = active.map((p) => p.id);
-  const blocked = buildBlockedMap(activeIds, exclusions);
+  const blocked = buildBlockedMap(activeIds, safeExclusions);
 
   const candidateMap = new Map();
   for (const id of activeIds) {
@@ -167,18 +171,24 @@ export function generateValidDraw(participants, exclusions) {
 }
 
 export function repairDrawAfterDropout(
-  participants,
-  exclusions,
-  currentAssignments,
+  participants = [],
+  exclusions = [],
+  currentAssignments = [],
   droppedId,
   nowIso = new Date().toISOString(),
 ) {
-  const droppedParticipant = participants.find((p) => p.id === droppedId);
+  const safeParticipants = Array.isArray(participants) ? participants : [];
+  const safeExclusions = Array.isArray(exclusions) ? exclusions : [];
+  const safeAssignments = Array.isArray(currentAssignments) ? currentAssignments : [];
+  const droppedParticipant = safeParticipants.find((p) => p.id === droppedId);
   if (!droppedParticipant) {
     return { ok: false, reason: 'Participant not found.' };
   }
+  if (droppedParticipant.status === 'dropped') {
+    return { ok: false, reason: 'Participant has already dropped out.' };
+  }
 
-  const remainingActive = participants.filter(
+  const remainingActive = safeParticipants.filter(
     (p) => p.status === 'active' && p.id !== droppedId,
   );
   if (remainingActive.length < 3) {
@@ -190,7 +200,7 @@ export function repairDrawAfterDropout(
   }
 
   const remainingIds = remainingActive.map((p) => p.id);
-  const blocked = buildBlockedMap(remainingIds, exclusions);
+  const blocked = buildBlockedMap(remainingIds, safeExclusions);
 
   if (!hasCompleteMatching(remainingIds, blocked)) {
     return {
@@ -200,10 +210,10 @@ export function repairDrawAfterDropout(
     };
   }
 
-  const giverOfDropped = currentAssignments.find((a) => a.recipientId === droppedId)?.giverId;
-  const recipientOfDropped = currentAssignments.find((a) => a.giverId === droppedId)?.recipientId;
+  const giverOfDropped = safeAssignments.find((a) => a.recipientId === droppedId)?.giverId;
+  const recipientOfDropped = safeAssignments.find((a) => a.giverId === droppedId)?.recipientId;
 
-  const remainingEdges = currentAssignments.filter(
+  const remainingEdges = safeAssignments.filter(
     (a) =>
       a.giverId !== droppedId &&
       a.recipientId !== droppedId &&
@@ -363,7 +373,7 @@ export function repairDrawAfterDropout(
   let strategy = 'minimal-swap';
 
   if (!finalMap) {
-    const fallback = generateValidDraw(remainingActive, exclusions);
+    const fallback = generateValidDraw(remainingActive, safeExclusions);
     if (!fallback.ok) {
       return fallback;
     }
@@ -416,13 +426,16 @@ export function sanitizeGroupForOrganizer(group) {
     exchangeDate: group.exchangeDate,
     status: group.status,
     drawnAt: group.drawnAt,
+    createdAt: group.createdAt,
+    updatedAt: group.updatedAt,
+    version: group.version ?? 1,
+    allowSelfJoin: group.allowSelfJoin !== false,
     participants: (group.participants ?? []).map((p) => {
       const assignment = assignmentByGiver.get(p.id);
       return {
         id: p.id,
         name: p.name,
         city: p.city,
-        token: p.token,
         status: p.status,
         revealedAt: p.revealedAt,
         giftStatus: p.giftStatus,
@@ -433,5 +446,20 @@ export function sanitizeGroupForOrganizer(group) {
     exclusions: group.exclusions ?? [],
     repairLogs: group.repairLogs ?? [],
     assignmentCount: (group.assignments ?? []).length,
+  };
+}
+
+export function sanitizeGroupPublic(group) {
+  const activeCount = (group.participants ?? []).filter((p) => p.status === 'active').length;
+  return {
+    code: group.code,
+    name: group.name,
+    budgetMin: group.budgetMin,
+    budgetMax: group.budgetMax,
+    currency: group.currency,
+    exchangeDate: group.exchangeDate,
+    status: group.status,
+    participantCount: activeCount,
+    joinOpen: group.status === 'setup' && group.allowSelfJoin !== false,
   };
 }

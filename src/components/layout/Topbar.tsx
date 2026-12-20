@@ -31,24 +31,32 @@ export const Topbar: React.FC<TopbarProps> = ({ portal, title, subtitle }) => {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#A9C9DB]/15 bg-[#080F1C]/90 px-4 backdrop-blur-lg sm:px-6">
-      <div className="min-w-0">
+    <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b-2 border-[#355F63] bg-[#EFFBFC]/95 px-4 py-2 backdrop-blur-md sm:px-6">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h1 className="truncate font-display text-lg font-semibold text-[#F3F5F7] sm:text-xl">
+          <h1 className="truncate font-display text-lg font-extrabold text-[#0F2937] sm:text-xl">
             {title}
           </h1>
-          <span className="hidden rounded-full border border-[#A9C9DB]/20 bg-[#172638] px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider text-[#A9C9DB] sm:inline-block">
+          <span
+            className={`hidden shrink-0 whitespace-nowrap rounded-full border-2 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider xl:inline-block ${
+              isAdmin
+                ? 'border-[#D98287] bg-[#FDECEE] text-[#9E2D33]'
+                : 'border-[#73B8A3] bg-[#E4F6F0] text-[#1E5C4B]'
+            }`}
+          >
             {isAdmin ? 'Organizer' : 'Participant'}
           </span>
         </div>
-        {subtitle && <p className="hidden truncate text-xs text-[#AAB5C3] sm:block">{subtitle}</p>}
+        {subtitle && (
+          <p className="hidden truncate text-xs font-medium text-[#36525E] sm:block">{subtitle}</p>
+        )}
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-2.5">
+      <div className="flex shrink-0 items-center gap-2">
         <Link
           to="/"
           title="Return to Landing Page"
-          className="hidden h-9 items-center gap-1.5 rounded-xl border border-[#A9C9DB]/20 bg-[#101D30] px-3 text-xs font-medium text-[#AAB5C3] transition hover:border-[#A9C9DB]/40 hover:text-[#F3F5F7] sm:inline-flex"
+          className="hidden h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border-2 border-[#355F63] bg-white px-3 text-xs font-bold text-[#0F2937] shadow-[2px_2px_0_#8BC5CA] transition hover:-translate-y-0.5 hover:bg-[#CBECE9] sm:inline-flex"
         >
           <Home className="h-3.5 w-3.5" />
           <span className="hidden xl:inline">Home</span>
@@ -58,41 +66,45 @@ export const Topbar: React.FC<TopbarProps> = ({ portal, title, subtitle }) => {
           type="button"
           onClick={handleToggleRole}
           title="Switch between Participant Portal and Admin Dashboard"
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+          className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border-2 px-3 text-xs font-bold shadow-[2px_2px_0_#1E4652] transition hover:-translate-y-0.5 ${
             isAdmin
-              ? 'border-[#A9C9DB]/30 bg-[#172638] text-[#F4E9D7] hover:border-[#A9C9DB]/55'
-              : 'border-[#BD454B]/40 bg-[#BD454B]/20 text-[#F4E9D7] hover:bg-[#BD454B]/30'
+              ? 'border-[#1E4652] bg-[#CBECE9] text-[#0F2937] hover:bg-[#B2E8E5]'
+              : 'border-[#7E1D21] bg-[#C8353B] text-white hover:bg-[#9E2429]'
           }`}
         >
-          {isAdmin ? <Sparkles className="h-3.5 w-3.5 text-[#A9C9DB]" /> : <Shield className="h-3.5 w-3.5 text-[#E58A8F]" />}
+          {isAdmin ? (
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#1E4652]" />
+          ) : (
+            <Shield className="h-3.5 w-3.5 shrink-0" />
+          )}
           <span className="hidden md:inline">
             {isAdmin ? 'Participant View' : 'Admin Dashboard'}
           </span>
           <span className="md:hidden">{isAdmin ? 'Player' : 'Admin'}</span>
-          <ArrowLeftRight className="h-3 w-3 opacity-75" />
+          <ArrowLeftRight className="h-3 w-3 shrink-0 opacity-80" />
         </button>
 
         <button
           type="button"
           onClick={markNotificationsRead}
           aria-label="Notifications"
-          className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#A9C9DB]/20 bg-[#101D30] text-[#AAB5C3] transition hover:border-[#A9C9DB]/45 hover:text-[#F3F5F7]"
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-[#355F63] bg-white text-[#1E4652] shadow-[2px_2px_0_#8BC5CA] transition hover:-translate-y-0.5 hover:bg-[#CBECE9]"
         >
           <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#BD454B] text-[10px] font-bold text-[#F3F5F7]">
+            <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#7E1D21] bg-[#C8353B] text-[10px] font-bold text-white">
               {unreadCount}
             </span>
           )}
         </button>
 
-        <div className="hidden items-center gap-2 rounded-xl border border-[#A9C9DB]/15 bg-[#101D30] px-2.5 py-1 sm:flex">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full border border-[#F4E9D7]/25 bg-[#172638] text-xs font-semibold text-[#F4E9D7]">
+        <div className="hidden shrink-0 items-center gap-2 rounded-md border-2 border-[#7FB7BC] bg-white px-2.5 py-1 shadow-[2px_2px_0_#B6DDE0] md:flex">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[#1E4652] bg-[#CBECE9] text-xs font-extrabold text-[#0F2937]">
             {user?.avatarInitials ?? 'SS'}
           </div>
-          <div className="text-left leading-tight">
-            <p className="text-xs font-medium text-[#F3F5F7]">{user?.name ?? 'Demo User'}</p>
-            <p className="text-[10px] text-[#AAB5C3]">
+          <div className="whitespace-nowrap text-left leading-tight">
+            <p className="text-xs font-bold text-[#0F2937]">{user?.name ?? 'Demo User'}</p>
+            <p className="text-[10px] font-semibold text-[#36525E]">
               {isAdmin ? 'Organizer' : 'Participant'}
             </p>
           </div>
@@ -103,7 +115,7 @@ export const Topbar: React.FC<TopbarProps> = ({ portal, title, subtitle }) => {
           onClick={handleLogout}
           aria-label="Sign out"
           title="Sign out of demo session"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#A9C9DB]/20 bg-[#101D30] text-[#AAB5C3] transition hover:border-[#BD454B]/45 hover:text-[#E58A8F]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-[#355F63] bg-white text-[#1E4652] shadow-[2px_2px_0_#8BC5CA] transition hover:-translate-y-0.5 hover:border-[#7E1D21] hover:bg-[#FDEBED] hover:text-[#982228]"
         >
           <LogOut className="h-4 w-4" />
         </button>

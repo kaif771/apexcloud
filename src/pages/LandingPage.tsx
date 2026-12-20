@@ -46,25 +46,25 @@ const KEY_FEATURES = [
     title: 'Zero-Spoiler Blind Vault',
     desc: 'Organizers can join their own exchange fairly—assignment edges never appear in organizer views.',
     icon: ShieldCheck,
-    tint: 'text-[#A9C9DB] border-[#A9C9DB]/25 bg-[#172638]',
+    tint: 'text-[#355F63] border-[#355F63] bg-[#E6F6F6]',
   },
   {
     title: 'Minimal-Swap Dropout Repair',
     desc: 'Late dropouts trigger a direct bridge or unrevealed swap, keeping opened envelopes untouched.',
     icon: RefreshCw,
-    tint: 'text-[#7AD0B8] border-[#2E7261]/45 bg-[#21453B]/45',
+    tint: 'text-[#1E5C4B] border-[#2E7261] bg-[#E4F6F0]',
   },
   {
     title: '3D Globe & Mystery Quests',
     desc: 'Explore mock city hubs on the 3D globe alongside participant missions and Gift Genie ideas.',
     icon: Globe2,
-    tint: 'text-[#E58A8F] border-[#BD454B]/35 bg-[#BD454B]/18',
+    tint: 'text-[#9E2D33] border-[#D98287] bg-[#FDECEE]',
   },
   {
     title: 'Serverless AWS Foundation',
     desc: 'Powered by API Gateway, Node.js 20 Lambda, and DynamoDB with instant local Demo Mode.',
     icon: Cloud,
-    tint: 'text-[#D9B66E] border-[#D9B66E]/30 bg-[#D9B66E]/10',
+    tint: 'text-[#7A5710] border-[#C49A45] bg-[#FFF6DC]',
   },
 ];
 
@@ -128,11 +128,11 @@ export const LandingPage: React.FC = () => {
                 <span>Secret Santa, Sorted</span>
               </span>
 
-              <h1 className="font-display text-4xl font-black leading-[1.12] tracking-tight text-[#18384A] sm:text-5xl lg:text-[3.4rem]">
-                A Christmas Mystery, <span className="text-[#D94B4B]">Made Magical.</span>
+              <h1 className="font-display text-4xl font-extrabold leading-[1.12] tracking-tight text-[#0F2937] sm:text-5xl lg:text-[3.5rem]">
+                A Christmas Mystery, <span className="text-[#C8353B]">Made Magical.</span>
               </h1>
 
-              <p className="max-w-xl text-sm font-semibold leading-relaxed text-[#355F63] sm:text-base">
+              <p className="max-w-xl text-base font-medium leading-relaxed text-[#1E4652] sm:text-lg">
                 Host effortless holiday gift exchanges with private match envelopes, curated
                 wishlists, zero-spoil dropout repair, and festive mystery missions.
               </p>
@@ -165,17 +165,17 @@ export const LandingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void enterPortal('participant', '/app')}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#A9C9DB]/30 bg-[#101D30]/85 px-3.5 py-1.5 font-semibold text-[#F4E9D7] backdrop-blur-sm transition hover:border-[#A9C9DB]/60"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#355F63] bg-[#FFFDF2]/95 px-3.5 py-1.5 font-bold text-[#18384A] shadow-[3px_3px_0_#355F63] backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-[#C8EFED]"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#A9C9DB]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#2E7261]" />
                 Participant Portal
               </button>
               <button
                 type="button"
                 onClick={() => void enterPortal('admin', '/admin')}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#A9C9DB]/30 bg-[#101D30]/85 px-3.5 py-1.5 font-semibold text-[#F4E9D7] backdrop-blur-sm transition hover:border-[#A9C9DB]/60"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#355F63] bg-[#FFFDF2]/95 px-3.5 py-1.5 font-bold text-[#18384A] shadow-[3px_3px_0_#355F63] backdrop-blur-sm transition hover:-translate-y-0.5 hover:bg-[#FFF6DC]"
               >
-                <Globe2 className="h-3.5 w-3.5 text-[#D9B66E]" />
+                <Globe2 className="h-3.5 w-3.5 text-[#7A5710]" />
                 Admin Dashboard
               </button>
             </div>

@@ -222,6 +222,9 @@ export function repairDrawAfterDropout(
   if (!droppedParticipant) {
     return { ok: false, reason: 'Participant not found.' };
   }
+  if (droppedParticipant.status === 'dropped') {
+    return { ok: false, reason: 'Participant has already dropped out.' };
+  }
 
   const remainingActive = participants.filter(
     (p) => p.status === 'active' && p.id !== droppedId,
@@ -456,7 +459,8 @@ export function repairDrawAfterDropout(
 }
 
 /**
- * Strips all assignment edges before returning group data to the organizer UI.
+ * Strips all assignment edges and secret participant tokens before returning
+ * group data to the organizer UI.
  */
 export function sanitizeGroupForOrganizer(group: ExchangeGroup): SanitizedExchangeGroup {
   const assignmentByGiver = new Map(group.assignments.map((a) => [a.giverId, a]));
@@ -470,13 +474,13 @@ export function sanitizeGroupForOrganizer(group: ExchangeGroup): SanitizedExchan
     exchangeDate: group.exchangeDate,
     status: group.status,
     drawnAt: group.drawnAt,
+    allowSelfJoin: true,
     participants: group.participants.map((p) => {
       const assignment = assignmentByGiver.get(p.id);
       return {
         id: p.id,
         name: p.name,
         city: p.city,
-        token: p.token,
         status: p.status,
         revealedAt: p.revealedAt,
         giftStatus: p.giftStatus,

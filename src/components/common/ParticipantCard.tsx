@@ -11,15 +11,15 @@ interface ParticipantCardProps {
 const REG_BADGE: Record<Participant['registrationStatus'], { label: string; style: string }> = {
   verified: {
     label: 'Verified',
-    style: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+    style: 'border-[#5CA991] bg-[#E2F5EE] text-[#135341]',
   },
   wishlist_pending: {
     label: 'Wishlist Pending',
-    style: 'border-champagne-400/30 bg-champagne-400/10 text-champagne-200',
+    style: 'border-[#C49027] bg-[#FFF4D4] text-[#6B4700]',
   },
   invited: {
     label: 'Invited',
-    style: 'border-rose-400/30 bg-rose-400/10 text-rose-200',
+    style: 'border-[#D6767C] bg-[#FDEBED] text-[#982228]',
   },
 };
 
@@ -29,34 +29,34 @@ export const ParticipantCard: React.FC<ParticipantCardProps> = ({ participant, o
   return (
     <div
       onClick={onSelect ? () => onSelect(participant) : undefined}
-      className={`glass-panel rounded-2xl p-4 transition ${
-        onSelect ? 'cursor-pointer hover:border-champagne-400/35' : ''
+      className={`winter-card p-4 transition ${
+        onSelect ? 'cursor-pointer hover:-translate-y-0.5 hover:border-[#1E4652]' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-champagne-400/35 bg-midnight-700 font-semibold text-champagne-200">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E4652] bg-[#CBECE9] font-bold text-[#0F2937]">
             {getInitials(participant.name)}
           </div>
           <div>
-            <h4 className="text-sm font-semibold text-frost-white">{participant.name}</h4>
-            <p className="flex items-center gap-1 text-xs text-frost-muted">
-              <Sparkles className="h-3 w-3 text-champagne-300" />
+            <h4 className="text-sm font-bold text-[#0F2937]">{participant.name}</h4>
+            <p className="flex items-center gap-1 text-xs font-medium text-[#36525E]">
+              <Sparkles className="h-3.5 w-3.5 text-[#7D5408]" />
               <span>{participant.codename}</span>
             </p>
           </div>
         </div>
-        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${badge.style}`}>
+        <span className={`rounded-full border-2 px-2.5 py-0.5 text-xs font-bold ${badge.style}`}>
           {badge.label}
         </span>
       </div>
 
-      <div className="mt-3 flex items-center gap-1.5 text-xs text-frost-muted">
-        <MapPin className="h-3.5 w-3.5 text-champagne-300" />
+      <div className="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#36525E]">
+        <MapPin className="h-3.5 w-3.5 text-[#C8353B]" />
         <span>
           {participant.city}, {participant.country}
         </span>
-        <span className="ml-auto rounded bg-white/5 px-1.5 py-0.5 text-[10px] text-frost-slate">
+        <span className="ml-auto rounded border border-[#8ABEC2] bg-[#F0F8FA] px-2 py-0.5 text-xs font-semibold text-[#1E4652]">
           Mock Hub
         </span>
       </div>
@@ -65,21 +65,21 @@ export const ParticipantCard: React.FC<ParticipantCardProps> = ({ participant, o
         {participant.interests.slice(0, 3).map((interest) => (
           <span
             key={interest}
-            className="rounded-md border border-white/10 bg-midnight-900/60 px-2 py-0.5 text-[11px] text-frost-muted"
+            className="rounded-md border border-[#8ABEC2] bg-[#F2F8FA] px-2 py-0.5 text-xs font-medium text-[#1E4652]"
           >
             {interest}
           </span>
         ))}
       </div>
 
-      <div className="mt-3.5 border-t border-white/10 pt-2.5">
-        <div className="mb-1 flex items-center justify-between text-[11px]">
-          <span className="text-frost-muted">Wishlist ({participant.wishlistCount} items)</span>
-          <span className="font-mono text-champagne-200">{participant.wishlistCompletion}%</span>
+      <div className="mt-3.5 border-t border-[#CBECE9] pt-2.5">
+        <div className="mb-1.5 flex items-center justify-between text-xs font-semibold">
+          <span className="text-[#36525E]">Wishlist ({participant.wishlistCount} items)</span>
+          <span className="font-mono text-[#0F2937]">{participant.wishlistCompletion}%</span>
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-midnight-900">
+        <div className="h-2 overflow-hidden rounded-full border border-[#7FB7BC] bg-[#F0F8FA]">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-champagne-500 to-champagne-200"
+            className="h-full rounded-full bg-gradient-to-r from-[#1F6A56] to-[#D9A73E]"
             style={{ width: `${participant.wishlistCompletion}%` }}
           />
         </div>

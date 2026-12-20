@@ -2,17 +2,22 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Secret Santa, Sorted — Serverless AWS backend (API Gateway + Lambda + DynamoDB)
-  for Build for Winter, Run It on AWS Hackathon.
+  with zero-spoil matching, dropout repair, privacy-safe city analytics, and optional
+  Amazon Bedrock Gift Genie integration.
 
 Globals:
   Function:
-    Timeout: 10
+    Timeout: 15
     MemorySize: 256
     Runtime: nodejs20.x
     Architectures:
       - x86_64
 
 Parameters:
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+    Description: Allowed CORS origin for API Gateway and Lambda responses (set to your Amplify/CloudFront URL in production)
   BedrockModelId:
     Type: String
     Default: ''
@@ -34,27 +39,38 @@ Parameters:
     MinValue: 256
     MaxValue: 2048
 
+Conditions:
+  HasBedrockModel: !And
+    - !Not [!Equals [!Ref BedrockModelId, '']]
+    - !Not [!Equals [!Ref BedrockRegion, '']]
+
 Resources:
   SecretSantaHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       DefaultRouteSettings:
-        ThrottlingBurstLimit: 20
-        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 25
+        ThrottlingRateLimit: 12
       CorsConfiguration:
         AllowOrigins:
-          - '*'
+          - !Ref AllowedOrigin
         AllowMethods:
           - GET
           - POST
           - PUT
+          - PATCH
+          - DELETE
           - OPTIONS
         AllowHeaders:
           - Content-Type
           - x-organizer-key
+          - x-participant-token
+        MaxAge: 600
 
   GroupsTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
@@ -63,6 +79,16 @@ Resources:
       KeySchema:
         - AttributeName: code
           KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  SecretSantaApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${SecretSantaApiFunction}'
+      RetentionInDays: 14
 
   SecretSantaApiFunction:
     Type: AWS::Serverless::Function
@@ -73,6 +99,7 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref GroupsTable
+          CORS_ALLOWED_ORIGIN: !Ref AllowedOrigin
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           BEDROCK_REGION: !Ref BedrockRegion
           GIFT_GENIE_MAX_TOKENS: !Ref GiftGenieMaxTokens
@@ -80,12 +107,15 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref GroupsTable
-        - Statement:
-            - Sid: BedrockGiftGenieInvokeModel
-              Effect: Allow
-              Action:
-                - bedrock:InvokeModel
-              Resource: !Sub 'arn:aws:bedrock:${BedrockRegion}::foundation-model/${BedrockModelId}'
+        - !If
+          - HasBedrockModel
+          - Statement:
+              - Sid: BedrockGiftGenieInvokeModel
+                Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource: !Sub 'arn:aws:bedrock:${BedrockRegion}::foundation-model/${BedrockModelId}'
+          - !Ref 'AWS::NoValue'
       Events:
         HealthCheck:
           Type: HttpApi
@@ -99,6 +129,18 @@ Resources:
             ApiId: !Ref SecretSantaHttpApi
             Path: /groups
             Method: POST
+        GetPublicGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/public
+            Method: GET
+        JoinGroup:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/join
+            Method: POST
         GetGroup:
           Type: HttpApi
           Properties:
@@ -111,6 +153,30 @@ Resources:
             ApiId: !Ref SecretSantaHttpApi
             Path: /groups/{code}
             Method: PUT
+        CheckFeasibility:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/feasibility
+            Method: GET
+        AddParticipant:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/participants
+            Method: POST
+        UpdateParticipant:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/participants/{id}
+            Method: PATCH
+        DeleteParticipant:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SecretSantaHttpApi
+            Path: /groups/{code}/participants/{id}
+            Method: DELETE
         RunDraw:
           Type: HttpApi
           Properties:
@@ -161,3 +227,6 @@ Outputs:
   GroupsTableName:
     Description: DynamoDB table storing sealed exchange groups
     Value: !Ref GroupsTable
+  GroupsTableArn:
+    Description: ARN of the DynamoDB table
+    Value: !GetAtt GroupsTable.Arn

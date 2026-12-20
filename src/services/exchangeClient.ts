@@ -1,5 +1,6 @@
 import { DEMO_GROUP_CODE, DEMO_ORGANIZER_KEY, createDemoSeedGroup } from '@/core/demoSeed';
 import {
+  analyzeFeasibility,
   generateValidDraw,
   repairDrawAfterDropout,
   sanitizeGroupForOrganizer,
@@ -7,8 +8,12 @@ import {
 import type {
   ExchangeGroup,
   ExclusionRule,
+  FeasibilityDiagnostic,
   GiftStatus,
+  IssuedParticipantToken,
+  JoinGroupResponse,
   ParticipantRevealView,
+  PublicExchangeGroup,
   RepairLogEntry,
   SanitizedExchangeGroup,
   WishlistItem,
@@ -35,8 +40,31 @@ function makeToken(name: string): string {
       .toUpperCase()
       .replace(/[^A-Z]/g, '')
       .slice(0, 4) || 'ELF';
-  const rand = Math.floor(1000 + Math.random() * 9000).toString(16).toUpperCase();
-  return `${prefix}-${rand}`;
+  const bytes = new Uint8Array(6);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const suffix = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `${prefix}-${suffix}`;
+}
+
+function makeIssuedEntry(
+  code: string,
+  participant: { id: string; name: string; city: string; token: string },
+): IssuedParticipantToken {
+  return {
+    participantId: participant.id,
+    name: participant.name,
+    city: participant.city,
+    token: participant.token,
+    revealPath: `/reveal?code=${encodeURIComponent(code)}&token=${encodeURIComponent(participant.token)}`,
+  };
 }
 
 function loadLocalStore(): Record<string, ExchangeGroup> {
@@ -110,9 +138,12 @@ function buildLocalRevealView(
   participantId: string,
 ): ParticipantRevealView {
   const me = group.participants.find((p) => p.id === participantId)!;
-  const assignment = group.assignments.find((a) => a.giverId === me.id);
+  const assignment =
+    me.status !== 'dropped' && group.status === 'drawn'
+      ? group.assignments.find((a) => a.giverId === me.id)
+      : undefined;
   const recipient = assignment
-    ? group.participants.find((p) => p.id === assignment.recipientId)
+    ? group.participants.find((p) => p.id === assignment.recipientId && p.status !== 'dropped')
     : null;
 
   return {
@@ -129,7 +160,6 @@ function buildLocalRevealView(
       id: me.id,
       name: me.name,
       city: me.city,
-      token: me.token,
       status: me.status,
       revealedAt: me.revealedAt,
       giftStatus: me.giftStatus,
@@ -156,18 +186,27 @@ export interface CreateGroupPayload {
   budgetMax: number;
   currency: string;
   exchangeDate: string;
-  participants: Array<{ name: string; city: string }>;
+  allowSelfJoin?: boolean;
+  participants: Array<{ name: string; city: string; email?: string }>;
   exclusions?: ExclusionRule[];
 }
 
 export interface UpdateGroupPayload {
+  name?: string;
+  budgetMin?: number;
+  budgetMax?: number;
+  currency?: string;
+  exchangeDate?: string;
+  allowSelfJoin?: boolean;
+  participants?: Array<{ id?: string; name: string; city: string }>;
+  exclusions?: ExclusionRule[];
+}
+
+export interface JoinGroupPayload {
   name: string;
-  budgetMin: number;
-  budgetMax: number;
-  currency: string;
-  exchangeDate: string;
-  participants: Array<{ id?: string; name: string; city: string; token?: string }>;
-  exclusions: ExclusionRule[];
+  city?: string;
+  email?: string;
+  shippingNote?: string;
 }
 
 export const exchangeClient = {
@@ -187,19 +226,111 @@ export const exchangeClient = {
     return sanitizeGroupForOrganizer(seed);
   },
 
+  async checkHealth(): Promise<{ ok: boolean; service: string; runtime?: string; table?: string }> {
+    if (IS_LIVE_AWS) {
+      return apiRequest('/health');
+    }
+    return { ok: true, service: 'secret-santa-sorted-demo', runtime: 'browser-local' };
+  },
+
+  async getPublicGroup(rawCode: string): Promise<PublicExchangeGroup> {
+    const code = normalizeCode(rawCode);
+    if (IS_LIVE_AWS) {
+      const res = await apiRequest<{ group: PublicExchangeGroup }>(
+        `/groups/${encodeURIComponent(code)}/public`,
+      );
+      return res.group;
+    }
+
+    const store = loadLocalStore();
+    const group = store[code];
+    if (!group) {
+      throw new Error(`Group ${code} not found.`);
+    }
+    return {
+      code: group.code,
+      name: group.name,
+      budgetMin: group.budgetMin,
+      budgetMax: group.budgetMax,
+      currency: group.currency,
+      exchangeDate: group.exchangeDate,
+      status: group.status,
+      participantCount: group.participants.filter((p) => p.status === 'active').length,
+      joinOpen: group.status === 'setup',
+    };
+  },
+
+  async joinGroup(rawCode: string, payload: JoinGroupPayload): Promise<JoinGroupResponse> {
+    const code = normalizeCode(rawCode);
+    if (IS_LIVE_AWS) {
+      return apiRequest<JoinGroupResponse>(`/groups/${encodeURIComponent(code)}/join`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    }
+
+    const store = loadLocalStore();
+    const group = store[code];
+    if (!group) throw new Error(`Group ${code} not found.`);
+    if (group.status !== 'setup') {
+      throw new Error('This exchange has already been matched and is closed to new participants.');
+    }
+
+    const token = makeToken(payload.name);
+    const participant = {
+      id: `p-${Date.now().toString(36)}`,
+      name: payload.name.trim(),
+      city: (payload.city || '').trim(),
+      token,
+      status: 'active' as const,
+      giftStatus: 'pending' as const,
+      shippingNote: payload.shippingNote?.trim() || '',
+      wishlist: [],
+    };
+    group.participants.push(participant);
+    saveLocalStore(store);
+
+    return {
+      group: {
+        code: group.code,
+        name: group.name,
+        budgetMin: group.budgetMin,
+        budgetMax: group.budgetMax,
+        currency: group.currency,
+        exchangeDate: group.exchangeDate,
+        status: group.status,
+        participantCount: group.participants.filter((p) => p.status === 'active').length,
+        joinOpen: true,
+      },
+      participant: {
+        id: participant.id,
+        name: participant.name,
+        city: participant.city,
+        status: participant.status,
+      },
+      token,
+      revealPath: `/reveal?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`,
+    };
+  },
+
   async createGroup(
     payload: CreateGroupPayload,
-  ): Promise<{ group: SanitizedExchangeGroup; organizerKey: string }> {
+  ): Promise<{
+    group: SanitizedExchangeGroup;
+    organizerKey: string;
+    issuedTokens: IssuedParticipantToken[];
+  }> {
     if (IS_LIVE_AWS) {
-      const res = await apiRequest<{ group: SanitizedExchangeGroup; organizerKey: string }>(
-        '/groups',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
+      const res = await apiRequest<{
+        group: SanitizedExchangeGroup;
+        organizerKey: string;
+        issuedTokens?: IssuedParticipantToken[];
+      }>('/groups', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
       saveOrganizerKey(res.group.code, res.organizerKey);
-      return res;
+      return { ...res, issuedTokens: res.issuedTokens ?? [] };
     }
 
     const store = loadLocalStore();
@@ -211,6 +342,17 @@ export const exchangeClient = {
     }
 
     const organizerKey = `org-${Date.now().toString(36)}`;
+    const participants = payload.participants.map((p, idx) => ({
+      id: `p-${Date.now().toString(36)}-${idx}`,
+      name: p.name.trim(),
+      city: p.city.trim(),
+      token: makeToken(p.name),
+      status: 'active' as const,
+      giftStatus: 'pending' as const,
+      wishlist: [],
+    }));
+    const issuedTokens = participants.map((p) => makeIssuedEntry(code, p));
+
     const group: ExchangeGroup = {
       code,
       organizerKey,
@@ -220,15 +362,7 @@ export const exchangeClient = {
       currency: payload.currency || 'USD',
       exchangeDate: payload.exchangeDate || '2026-12-24',
       status: 'setup',
-      participants: payload.participants.map((p, idx) => ({
-        id: `p-${Date.now().toString(36)}-${idx}`,
-        name: p.name.trim(),
-        city: p.city.trim(),
-        token: makeToken(p.name),
-        status: 'active',
-        giftStatus: 'pending',
-        wishlist: [],
-      })),
+      participants,
       exclusions: payload.exclusions ?? [],
       assignments: [],
       repairLogs: [],
@@ -237,7 +371,7 @@ export const exchangeClient = {
     store[code] = group;
     saveLocalStore(store);
     saveOrganizerKey(code, organizerKey);
-    return { group: sanitizeGroupForOrganizer(group), organizerKey };
+    return { group: sanitizeGroupForOrganizer(group), organizerKey, issuedTokens };
   },
 
   async getOrganizerGroup(
@@ -248,9 +382,10 @@ export const exchangeClient = {
     const organizerKey = organizerKeyOverride || getSavedOrganizerKey(code);
 
     if (IS_LIVE_AWS) {
-      const res = await apiRequest<{ group: SanitizedExchangeGroup }>(`/groups/${encodeURIComponent(code)}`, {
-        headers: { 'x-organizer-key': organizerKey },
-      });
+      const res = await apiRequest<{ group: SanitizedExchangeGroup }>(
+        `/groups/${encodeURIComponent(code)}`,
+        { headers: { 'x-organizer-key': organizerKey } },
+      );
       return res.group;
     }
 
@@ -262,9 +397,162 @@ export const exchangeClient = {
     return sanitizeGroupForOrganizer(group);
   },
 
+  async checkFeasibility(
+    rawCode: string,
+    organizerKeyOverride?: string,
+  ): Promise<FeasibilityDiagnostic> {
+    const code = normalizeCode(rawCode);
+    const organizerKey = organizerKeyOverride || getSavedOrganizerKey(code);
+
+    if (IS_LIVE_AWS) {
+      return apiRequest<FeasibilityDiagnostic>(
+        `/groups/${encodeURIComponent(code)}/feasibility`,
+        { headers: { 'x-organizer-key': organizerKey } },
+      );
+    }
+
+    const store = loadLocalStore();
+    const group = store[code];
+    if (!group) throw new Error(`Group ${code} not found.`);
+    return analyzeFeasibility(group.participants, group.exclusions);
+  },
+
   async updateGroup(
     rawCode: string,
     payload: UpdateGroupPayload,
+    organizerKeyOverride?: string,
+  ): Promise<{ group: SanitizedExchangeGroup; issuedTokens: IssuedParticipantToken[] }> {
+    const code = normalizeCode(rawCode);
+    const organizerKey = organizerKeyOverride || getSavedOrganizerKey(code);
+
+    if (IS_LIVE_AWS) {
+      const res = await apiRequest<{
+        group: SanitizedExchangeGroup;
+        issuedTokens?: IssuedParticipantToken[];
+      }>(`/groups/${encodeURIComponent(code)}`, {
+        method: 'PUT',
+        headers: { 'x-organizer-key': organizerKey },
+        body: JSON.stringify(payload),
+      });
+      return { group: res.group, issuedTokens: res.issuedTokens ?? [] };
+    }
+
+    const store = loadLocalStore();
+    const group = store[code];
+    if (!group) throw new Error(`Group ${code} not found.`);
+
+    const isDrawn = group.status === 'drawn';
+    if (
+      isDrawn &&
+      ((payload.budgetMin !== undefined && Number(payload.budgetMin) !== group.budgetMin) ||
+        (payload.budgetMax !== undefined && Number(payload.budgetMax) !== group.budgetMax) ||
+        (payload.currency !== undefined && payload.currency !== group.currency))
+    ) {
+      throw new Error('Budget and currency are locked after matching is completed.');
+    }
+
+    if (payload.name !== undefined) group.name = payload.name.trim();
+    if (payload.budgetMin !== undefined) group.budgetMin = Number(payload.budgetMin);
+    if (payload.budgetMax !== undefined) group.budgetMax = Number(payload.budgetMax);
+    if (payload.currency !== undefined) group.currency = payload.currency;
+    if (payload.exchangeDate !== undefined) group.exchangeDate = payload.exchangeDate;
+
+    const issuedTokens: IssuedParticipantToken[] = [];
+    if (Array.isArray(payload.participants)) {
+      if (isDrawn && payload.participants.length !== group.participants.length) {
+        throw new Error(
+          'Participants cannot be added or removed after matching. Use dropout repair for late withdrawals.',
+        );
+      }
+      const existingById = new Map(group.participants.map((p) => [p.id, p]));
+      group.participants = payload.participants.map((p, idx) => {
+        const prev = p.id ? existingById.get(p.id) : undefined;
+        if (prev) {
+          return {
+            ...prev,
+            name: p.name.trim(),
+            city: p.city.trim(),
+          };
+        }
+        const created = {
+          id: p.id || `p-${Date.now().toString(36)}-${idx}`,
+          name: p.name.trim(),
+          city: p.city.trim(),
+          token: makeToken(p.name),
+          status: 'active' as const,
+          giftStatus: 'pending' as const,
+          wishlist: [],
+        };
+        issuedTokens.push(makeIssuedEntry(code, created));
+        return created;
+      });
+    }
+    if (Array.isArray(payload.exclusions)) {
+      if (isDrawn) {
+        const prevKey = JSON.stringify(
+          group.exclusions.map((e) => [e.fromId, e.toId, e.bidirectional]).sort(),
+        );
+        const nextKey = JSON.stringify(
+          payload.exclusions.map((e) => [e.fromId, e.toId, e.bidirectional]).sort(),
+        );
+        if (prevKey !== nextKey) {
+          throw new Error('Exclusion rules are locked after matching is completed.');
+        }
+      }
+      group.exclusions = payload.exclusions;
+    }
+
+    saveLocalStore(store);
+    return { group: sanitizeGroupForOrganizer(group), issuedTokens };
+  },
+
+  async addParticipant(
+    rawCode: string,
+    payload: { name: string; city: string; email?: string },
+    organizerKeyOverride?: string,
+  ): Promise<{ group: SanitizedExchangeGroup; issuedToken: IssuedParticipantToken }> {
+    const code = normalizeCode(rawCode);
+    const organizerKey = organizerKeyOverride || getSavedOrganizerKey(code);
+
+    if (IS_LIVE_AWS) {
+      return apiRequest<{ group: SanitizedExchangeGroup; issuedToken: IssuedParticipantToken }>(
+        `/groups/${encodeURIComponent(code)}/participants`,
+        {
+          method: 'POST',
+          headers: { 'x-organizer-key': organizerKey },
+          body: JSON.stringify(payload),
+        },
+      );
+    }
+
+    const store = loadLocalStore();
+    const group = store[code];
+    if (!group) throw new Error(`Group ${code} not found.`);
+    if (group.status === 'drawn') {
+      throw new Error('Cannot add participants after matching is completed.');
+    }
+
+    const created = {
+      id: `p-${Date.now().toString(36)}`,
+      name: payload.name.trim(),
+      city: payload.city.trim(),
+      token: makeToken(payload.name),
+      status: 'active' as const,
+      giftStatus: 'pending' as const,
+      wishlist: [],
+    };
+    group.participants.push(created);
+    saveLocalStore(store);
+    return {
+      group: sanitizeGroupForOrganizer(group),
+      issuedToken: makeIssuedEntry(code, created),
+    };
+  },
+
+  async updateParticipant(
+    rawCode: string,
+    participantId: string,
+    payload: { name?: string; city?: string },
     organizerKeyOverride?: string,
   ): Promise<SanitizedExchangeGroup> {
     const code = normalizeCode(rawCode);
@@ -272,9 +560,9 @@ export const exchangeClient = {
 
     if (IS_LIVE_AWS) {
       const res = await apiRequest<{ group: SanitizedExchangeGroup }>(
-        `/groups/${encodeURIComponent(code)}`,
+        `/groups/${encodeURIComponent(code)}/participants/${encodeURIComponent(participantId)}`,
         {
-          method: 'PUT',
+          method: 'PATCH',
           headers: { 'x-organizer-key': organizerKey },
           body: JSON.stringify(payload),
         },
@@ -285,34 +573,48 @@ export const exchangeClient = {
     const store = loadLocalStore();
     const group = store[code];
     if (!group) throw new Error(`Group ${code} not found.`);
+    group.participants = group.participants.map((p) =>
+      p.id === participantId
+        ? {
+            ...p,
+            name: payload.name !== undefined ? payload.name.trim() : p.name,
+            city: payload.city !== undefined ? payload.city.trim() : p.city,
+          }
+        : p,
+    );
+    saveLocalStore(store);
+    return sanitizeGroupForOrganizer(group);
+  },
 
-    const existingById = new Map(group.participants.map((p) => [p.id, p]));
-    group.name = payload.name.trim();
-    group.budgetMin = Number(payload.budgetMin);
-    group.budgetMax = Number(payload.budgetMax);
-    group.currency = payload.currency;
-    group.exchangeDate = payload.exchangeDate;
-    group.participants = payload.participants.map((p, idx) => {
-      const prev = p.id ? existingById.get(p.id) : undefined;
-      if (prev) {
-        return {
-          ...prev,
-          name: p.name.trim(),
-          city: p.city.trim(),
-        };
-      }
-      return {
-        id: p.id || `p-${Date.now().toString(36)}-${idx}`,
-        name: p.name.trim(),
-        city: p.city.trim(),
-        token: p.token || makeToken(p.name),
-        status: 'active',
-        giftStatus: 'pending',
-        wishlist: [],
-      };
-    });
-    group.exclusions = payload.exclusions;
+  async removeParticipant(
+    rawCode: string,
+    participantId: string,
+    organizerKeyOverride?: string,
+  ): Promise<SanitizedExchangeGroup> {
+    const code = normalizeCode(rawCode);
+    const organizerKey = organizerKeyOverride || getSavedOrganizerKey(code);
 
+    if (IS_LIVE_AWS) {
+      const res = await apiRequest<{ group: SanitizedExchangeGroup }>(
+        `/groups/${encodeURIComponent(code)}/participants/${encodeURIComponent(participantId)}`,
+        {
+          method: 'DELETE',
+          headers: { 'x-organizer-key': organizerKey },
+        },
+      );
+      return res.group;
+    }
+
+    const store = loadLocalStore();
+    const group = store[code];
+    if (!group) throw new Error(`Group ${code} not found.`);
+    if (group.status === 'drawn') {
+      throw new Error('Cannot delete participants after matching. Use dropout repair instead.');
+    }
+    group.participants = group.participants.filter((p) => p.id !== participantId);
+    group.exclusions = group.exclusions.filter(
+      (ex) => ex.fromId !== participantId && ex.toId !== participantId,
+    );
     saveLocalStore(store);
     return sanitizeGroupForOrganizer(group);
   },
@@ -320,6 +622,7 @@ export const exchangeClient = {
   async runDraw(
     rawCode: string,
     organizerKeyOverride?: string,
+    forceRedraw = false,
   ): Promise<SanitizedExchangeGroup> {
     const code = normalizeCode(rawCode);
     const organizerKey = organizerKeyOverride || getSavedOrganizerKey(code);
@@ -330,6 +633,7 @@ export const exchangeClient = {
         {
           method: 'POST',
           headers: { 'x-organizer-key': organizerKey },
+          body: JSON.stringify({ forceRedraw }),
         },
       );
       return res.group;
@@ -338,6 +642,9 @@ export const exchangeClient = {
     const store = loadLocalStore();
     const group = store[code];
     if (!group) throw new Error(`Group ${code} not found.`);
+    if (group.status === 'drawn' && !forceRedraw) {
+      throw new Error('Matching draw has already been executed.');
+    }
 
     const result = generateValidDraw(group.participants, group.exclusions);
     if (!result.ok) {
@@ -421,7 +728,8 @@ export const exchangeClient = {
     if (IS_LIVE_AWS) {
       return apiRequest<ParticipantRevealView>('/reveal', {
         method: 'POST',
-        body: JSON.stringify({ code, token, markRevealed }),
+        headers: { 'x-participant-token': token },
+        body: JSON.stringify({ code, markRevealed }),
       });
     }
 
@@ -434,6 +742,9 @@ export const exchangeClient = {
     const idx = group.participants.findIndex((p) => p.token.toUpperCase() === token);
     if (idx === -1) {
       throw new Error(`Secret Token "${token}" does not match anyone in ${code}.`);
+    }
+    if (group.participants[idx].status === 'dropped') {
+      throw new Error('This participant has dropped out of the exchange.');
     }
 
     if (markRevealed && group.status === 'drawn' && !group.participants[idx].revealedAt) {
@@ -460,7 +771,8 @@ export const exchangeClient = {
     if (IS_LIVE_AWS) {
       return apiRequest<ParticipantRevealView>('/reveal/wishlist', {
         method: 'PUT',
-        body: JSON.stringify({ code, token, wishlist, shippingNote, city }),
+        headers: { 'x-participant-token': token },
+        body: JSON.stringify({ code, wishlist, shippingNote, city }),
       });
     }
 
@@ -470,6 +782,9 @@ export const exchangeClient = {
 
     const idx = group.participants.findIndex((p) => p.token.toUpperCase() === token);
     if (idx === -1) throw new Error('Invalid Secret Token.');
+    if (group.participants[idx].status === 'dropped') {
+      throw new Error('This participant has dropped out of the exchange.');
+    }
 
     group.participants[idx] = {
       ...group.participants[idx],
@@ -492,7 +807,8 @@ export const exchangeClient = {
     if (IS_LIVE_AWS) {
       return apiRequest<ParticipantRevealView>('/reveal/gift-status', {
         method: 'PUT',
-        body: JSON.stringify({ code, token, giftStatus }),
+        headers: { 'x-participant-token': token },
+        body: JSON.stringify({ code, giftStatus }),
       });
     }
 
@@ -502,6 +818,12 @@ export const exchangeClient = {
 
     const idx = group.participants.findIndex((p) => p.token.toUpperCase() === token);
     if (idx === -1) throw new Error('Invalid Secret Token.');
+    if (group.participants[idx].status === 'dropped') {
+      throw new Error('This participant has dropped out of the exchange.');
+    }
+    if (group.status !== 'drawn') {
+      throw new Error('Gift status can only be updated after matching is completed.');
+    }
 
     group.participants[idx] = {
       ...group.participants[idx],

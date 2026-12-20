@@ -242,7 +242,7 @@ export const WorldMapPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="relative flex-1">
+        <div className="webgl-stage relative flex-1">
           {webglFailed ? (
             fallbackView
           ) : (
@@ -274,21 +274,21 @@ export const WorldMapPage: React.FC = () => {
           )}
 
           {/* Bottom-Left Controls & Decorative Connection Notice */}
-          <div className="absolute bottom-4 left-4 z-20 flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-[#A9C9DB]/25 bg-[#101D30]/90 p-1.5 shadow-winter backdrop-blur-xl">
+          <div className="absolute bottom-4 left-4 z-20 flex flex-col items-start gap-2">
+            <div className="inline-flex w-fit flex-wrap items-center gap-1 rounded-xl border-2 border-[#7FB7BC] bg-white/95 p-1.5 shadow-[3px_3px_0_#1E4652] backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => setAnimateScene((a) => !a)}
-                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#F3F5F7] transition hover:bg-[#172638]"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#0F2937] transition hover:bg-[#E6F4F9]"
               >
                 {animateScene ? (
                   <>
-                    <Pause className="h-3.5 w-3.5 text-[#D9B66E]" />
+                    <Pause className="h-3.5 w-3.5 text-[#7D5408]" />
                     <span className="hidden sm:inline">Pause</span>
                   </>
                 ) : (
                   <>
-                    <Play className="h-3.5 w-3.5 text-[#7AD0B8]" />
+                    <Play className="h-3.5 w-3.5 text-[#135341]" />
                     <span className="hidden sm:inline">Play</span>
                   </>
                 )}
@@ -297,7 +297,7 @@ export const WorldMapPage: React.FC = () => {
                 type="button"
                 aria-label="Zoom in map"
                 onClick={() => mapRef.current?.zoomIn()}
-                className="rounded-xl p-1.5 text-[#F3F5F7] transition hover:bg-[#172638]"
+                className="rounded-lg p-1.5 text-[#0F2937] transition hover:bg-[#E6F4F9]"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -305,7 +305,7 @@ export const WorldMapPage: React.FC = () => {
                 type="button"
                 aria-label="Zoom out map"
                 onClick={() => mapRef.current?.zoomOut()}
-                className="rounded-xl p-1.5 text-[#F3F5F7] transition hover:bg-[#172638]"
+                className="rounded-lg p-1.5 text-[#0F2937] transition hover:bg-[#E6F4F9]"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -313,7 +313,7 @@ export const WorldMapPage: React.FC = () => {
                 type="button"
                 aria-label="Reset camera"
                 onClick={() => mapRef.current?.resetView()}
-                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#D9B66E] transition hover:bg-[#172638]"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#1E4652] transition hover:bg-[#E6F4F9]"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Reset</span>

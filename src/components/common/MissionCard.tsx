@@ -23,51 +23,49 @@ export const MissionCard: React.FC<MissionCardProps> = ({
   return (
     <div
       onClick={!isLocked && onSelect ? onSelect : undefined}
-      className={`rounded-2xl border p-5 transition ${
-        !isLocked && onSelect ? 'cursor-pointer' : ''
+      className={`rounded-xl border-2 p-5 transition ${
+        !isLocked && onSelect ? 'cursor-pointer hover:-translate-y-0.5' : ''
       } ${
         isActive
-          ? 'border-champagne-400/60 bg-champagne-400/10 shadow-gold'
+          ? 'border-[#C49027] bg-[#FFF8E4] shadow-[4px_4px_0_#D9A73E]'
           : isCompleted
-            ? 'border-emerald-400/30 bg-emerald-950/20'
+            ? 'border-[#5CA991] bg-[#EDF9F4] shadow-[3px_3px_0_#8DCBB7]'
             : isSkipped
-              ? 'border-slate-400/20 bg-midnight-900/50 opacity-85'
+              ? 'border-[#9CC3C7] bg-[#F4F9FA] opacity-90'
               : isUnlocked
-                ? 'border-champagne-400/35 bg-champagne-400/5 hover:border-champagne-400/55'
-                : 'border-white/10 bg-midnight-900/45 opacity-70'
+                ? 'border-[#1E4652] bg-white shadow-[3px_3px_0_#8ABEC2]'
+                : 'border-[#9CC3C7] bg-[#F2F7F9] opacity-80'
       }`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-wider text-champagne-300">
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#6B4700]">
             {mission.subtitle}
           </p>
-          <h3 className="mt-1 font-display text-lg font-semibold text-frost-white">
-            {mission.title}
-          </h3>
+          <h3 className="mt-1 text-lg font-bold text-[#0F2937]">{mission.title}</h3>
         </div>
 
         <div className="flex items-center gap-1.5">
           {isCompleted && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2.5 py-0.5 text-xs font-medium text-emerald-200">
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#5CA991] bg-[#E2F5EE] px-2.5 py-0.5 text-xs font-bold text-[#135341]">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Completed
             </span>
           )}
           {isSkipped && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-slate-400/30 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-frost-muted">
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#8ABEC2] bg-[#F0F8FA] px-2.5 py-0.5 text-xs font-bold text-[#36525E]">
               <FastForward className="h-3.5 w-3.5" />
               Skipped
             </span>
           )}
           {isUnlocked && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-champagne-400/40 bg-champagne-400/15 px-2.5 py-0.5 text-xs font-medium text-champagne-200">
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#C49027] bg-[#FFF4D4] px-2.5 py-0.5 text-xs font-bold text-[#6B4700]">
               <Sparkles className="h-3.5 w-3.5" />
               Available
             </span>
           )}
           {isLocked && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-frost-muted">
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#9CC3C7] bg-white px-2.5 py-0.5 text-xs font-bold text-[#4D6B77]">
               <Lock className="h-3.5 w-3.5" />
               Locked
             </span>
@@ -75,11 +73,11 @@ export const MissionCard: React.FC<MissionCardProps> = ({
         </div>
       </div>
 
-      <p className="mt-2 text-xs leading-relaxed text-frost-muted">{mission.description}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[#36525E]">{mission.description}</p>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px]">
-        <span className="text-frost-muted">
-          Badge: <strong className="text-champagne-200">{mission.rewardBadge}</strong>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#CBECE9] pt-3 text-xs">
+        <span className="font-medium text-[#36525E]">
+          Badge: <strong className="text-[#6B4700]">{mission.rewardBadge}</strong>
           {mission.optional ? ' · Optional' : ''}
         </span>
 
@@ -90,7 +88,7 @@ export const MissionCard: React.FC<MissionCardProps> = ({
               e.stopPropagation();
               onSkip(mission.id);
             }}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-frost-muted transition hover:text-frost-white"
+            className="inline-flex items-center gap-1 rounded-md border-2 border-[#7FB7BC] bg-white px-2.5 py-1 text-xs font-bold text-[#1E4652] transition hover:bg-[#E6F4F9]"
           >
             <FastForward className="h-3 w-3" />
             Skip Optional

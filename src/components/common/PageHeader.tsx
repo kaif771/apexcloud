@@ -20,7 +20,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   actions,
 }) => {
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#A9C9DB]/20 bg-[#172638] shadow-winter">
+    <div className="overflow-hidden rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] shadow-[6px_6px_0_#8BC5CA]">
       <SnowHeader
         badge={badge}
         title={title}
@@ -28,6 +28,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         icon={icon}
         decoration={decoration}
         size="hero"
+        className="border-b-0"
         action={actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined}
       />
     </div>

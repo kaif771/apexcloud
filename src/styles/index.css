@@ -4,14 +4,23 @@
 
 @layer base {
   html {
+    font-size: 16px;
     scroll-behavior: smooth;
     color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
-    background-color: #dff7ff;
-    color: #18384a;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
+    background-color: #e6f4f9;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: #0f2937;
     overflow-x: hidden;
   }
 
@@ -20,124 +29,399 @@
   h3,
   h4,
   .font-display {
-    font-family: 'Courier New', Courier, monospace;
-    letter-spacing: 0;
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+    color: #0f2937;
+  }
+
+  p,
+  label,
+  li,
+  input,
+  select,
+  textarea,
+  button {
+    font-family: inherit;
+  }
+
+  ::selection {
+    background-color: #cbece9;
+    color: #0f2937;
   }
 
   ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 10px;
+    height: 10px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #080f1c;
+    background: #e6f4f9;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(169, 201, 219, 0.25);
+    background: #7fb7bc;
+    border: 2px solid #e6f4f9;
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(244, 233, 215, 0.42);
+    background: #1e4652;
   }
 }
 
 @layer components {
+  .sky-grid-bg {
+    background-color: #e6f4f9;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.55) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
   .winter-panel {
-    @apply overflow-hidden rounded-lg border-2 border-[#355f63] bg-[#fffdf2] shadow-[5px_5px_0_#8bc5ca];
+    @apply overflow-hidden rounded-xl border-2 border-[#1e4652] bg-white text-[#0f2937] shadow-[4px_4px_0_#8abec2];
   }
 
   .winter-card {
-    @apply rounded-xl border border-[#A9C9DB]/10 bg-[#111B2A];
+    @apply rounded-xl border-2 border-[#7fb7bc] bg-white text-[#0f2937] shadow-[3px_3px_0_#b8dce0];
   }
 
   .glass-panel {
-    @apply bg-[#172638]/90 backdrop-blur-md border border-[#A9C9DB]/15 shadow-winter;
+    @apply rounded-xl border-2 border-[#1e4652] bg-white text-[#0f2937] shadow-[4px_4px_0_#8abec2];
   }
 
   .glass-panel-elevated {
-    @apply bg-[#172638]/95 backdrop-blur-md border border-[#F4E9D7]/20 shadow-winter;
+    @apply rounded-xl border-2 border-[#1e4652] bg-white text-[#0f2937] shadow-[5px_5px_0_#8abec2];
   }
 
   .command-panel {
-    @apply bg-[#172638]/90 backdrop-blur-md border border-[#A9C9DB]/15 shadow-winter;
+    @apply rounded-xl border-2 border-[#1e4652] bg-white text-[#0f2937] shadow-[4px_4px_0_#8abec2];
   }
 
   .snow-input {
-    @apply w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#738294] transition focus:border-[#A9C9DB]/55 focus:outline-none focus:ring-2 focus:ring-[#A9C9DB]/15;
+    @apply w-full rounded-lg border-2 border-[#7fb7bc] bg-[#f6fbfc] px-4 py-2.5 text-[15px] font-medium text-[#0f2937] placeholder:text-[#4d6b77] transition focus:border-[#1e4652] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#8abec2]/50;
   }
 
   .text-gold-gradient {
-    background: linear-gradient(135deg, #f4e9d7 0%, #e3c892 50%, #a9c9db 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #8a5c00;
   }
 
   .text-snow-gradient {
-    background: linear-gradient(180deg, #f4e9d7 0%, #dce8f0 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: #0f2937;
+  }
+
+  .pixel-badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border-2 border-[#1e4652] bg-[#f4fafc] px-3 py-1 text-xs font-bold text-[#0f2937] shadow-[2px_2px_0_#8abec2];
   }
 }
 
-/* Pixel-festive theme remap for existing hardcoded utility classes. */
-[class~="text-[#F3F5F7]"],
-[class~="text-frost-white"] {
-  color: #18384a !important;
+/* =====================================================================
+   Global Readability Scale Upgrade
+   Lifts micro-sized text (10px/11px/12px) to comfortable, crisp sizes.
+   ===================================================================== */
+[class~="text-[10px]"] {
+  font-size: 0.78rem !important;
+  line-height: 1.35 !important;
 }
 
-[class~="text-[#F4E9D7]"],
-[class~="text-[#E3EAF0]"],
-[class~="text-[#A9C9DB]"] {
-  color: #355f63 !important;
+[class~="text-[11px]"] {
+  font-size: 0.83rem !important;
+  line-height: 1.4 !important;
 }
 
-[class~="text-[#AAB5C3]"],
-[class~="text-[#738294]"],
-[class~="text-frost-muted"] {
-  color: #55717a !important;
+[class~="text-xs"] {
+  font-size: 0.875rem !important;
+  line-height: 1.45 !important;
 }
 
-[class~="text-[#FFFDF2]"] {
-  color: #fffdf2 !important;
+[class~="text-sm"] {
+  font-size: 0.95rem !important;
+  line-height: 1.5 !important;
 }
 
-[class~="bg-[#111B2A]"],
-[class~="bg-[#172638]"],
-[class~="bg-[#101D30]"],
-[class~="bg-[#080F1C]"],
-[class~="bg-[#060B15]"],
-[class~="bg-[#060B19]"],
-[class~="bg-[#0B132B]/95"] {
-  background-color: #fffdf2 !important;
+/* =====================================================================
+   High-Contrast Light Palette Normalization
+   Fixes legacy dark-navy/pastel utilities everywhere outside .webgl-stage.
+   ===================================================================== */
+
+/* Lighten legacy dark surfaces (excluding fixed modal backdrop overlays & .webgl-stage) */
+:not(.webgl-stage) :is(
+  [class~="bg-[#111B2A]"],
+  [class~="bg-[#172638]"],
+  [class~="bg-[#101D30]"],
+  [class~="bg-[#080F1C]"],
+  [class~="bg-[#060B15]"],
+  [class~="bg-[#060B19]"],
+  [class*="bg-[#111B2A]/"],
+  [class*="bg-[#172638]/"],
+  [class*="bg-[#101D30]/"],
+  [class*="bg-[#080F1C]/"],
+  [class*="bg-[#0B132B]/"],
+  [class~="bg-midnight-950"],
+  [class*="bg-midnight-950/"]:not(.fixed),
+  [class*="bg-slate-900"],
+  [class*="bg-slate-950"],
+  [class*="bg-zinc-900"]
+) {
+  background-color: #ffffff;
 }
 
-[class~="border-[#A9C9DB]/15"],
-[class~="border-[#A9C9DB]/20"],
-[class~="border-[#A9C9DB]/25"] {
-  border-color: #9dcfd1 !important;
+/* Modal dim backdrops stay clean translucent slate */
+.fixed.inset-0[class*="bg-midnight-950/"] {
+  background-color: rgba(15, 41, 55, 0.5) !important;
 }
 
+/* Soft tinted inset cards & pills */
+:not(.webgl-stage) :is(
+  [class~="bg-white/5"],
+  [class~="bg-white/10"],
+  [class*="bg-midnight-900"]
+) {
+  background-color: #f0f8fa;
+}
+
+/* Crisp readable borders */
+:not(.webgl-stage) :is(
+  [class*="border-[#A9C9DB]/"],
+  [class*="border-white/"],
+  [class*="border-slate-400/"]
+) {
+  border-color: #8abec2;
+}
+
+/* Primary, secondary & muted ink -> guaranteed WCAG contrast on white/cream/sky */
+:not(.webgl-stage) :is(
+  [class~="text-[#F3F5F7]"],
+  [class~="text-frost-white"]
+) {
+  color: #0f2937 !important;
+}
+
+:not(.webgl-stage) :is(
+  [class~="text-[#F4E9D7]"],
+  [class~="text-[#E3EAF0]"],
+  [class~="text-[#A9C9DB]"],
+  [class~="text-[#355F63]"]
+) {
+  color: #1b434e !important;
+}
+
+:not(.webgl-stage) :is(
+  [class~="text-[#AAB5C3]"],
+  [class~="text-[#738294]"],
+  [class~="text-frost-muted"],
+  [class~="text-frost-slate"],
+  [class~="text-[#55717A]"]
+) {
+  color: #36525e !important;
+}
+
+/* Placeholders stay crisp and readable */
+:not(.webgl-stage) :is(input, textarea)::placeholder {
+  color: #51707c !important;
+  opacity: 1;
+}
+
+/* High-contrast semantic text inks (replaces unreadable light pastels on white) */
+:not(.webgl-stage) :is(
+  [class~="text-[#9DE0CC]"],
+  [class~="text-[#7AD0B8]"],
+  [class~="text-[#E4F7F1]"],
+  [class~="text-emerald-100"],
+  [class~="text-emerald-200"],
+  [class~="text-emerald-300"],
+  [class~="text-green-100"],
+  [class~="text-green-200"],
+  [class~="text-green-300"],
+  [class~="text-teal-200"],
+  [class~="text-teal-300"]
+) {
+  color: #135341 !important;
+}
+
+:not(.webgl-stage) :is(
+  [class~="text-[#E58A8F]"],
+  [class~="text-[#F1A3A7]"],
+  [class~="text-rose-100"],
+  [class~="text-rose-200"],
+  [class~="text-rose-300"],
+  [class~="text-red-100"],
+  [class~="text-red-200"],
+  [class~="text-red-300"]
+) {
+  color: #982228 !important;
+}
+
+:not(.webgl-stage) :is(
+  [class~="text-[#D9B66E]"],
+  [class~="text-amber-100"],
+  [class~="text-amber-200"],
+  [class~="text-amber-300"],
+  [class~="text-yellow-100"],
+  [class~="text-yellow-200"],
+  [class~="text-champagne-100"],
+  [class~="text-champagne-200"],
+  [class~="text-champagne-300"]
+) {
+  color: #6b4700 !important;
+}
+
+:not(.webgl-stage) :is(
+  [class~="text-sky-100"],
+  [class~="text-sky-200"],
+  [class~="text-sky-300"],
+  [class~="text-blue-100"],
+  [class~="text-blue-200"],
+  [class~="text-blue-300"],
+  [class~="text-cyan-100"],
+  [class~="text-cyan-200"],
+  [class~="text-cyan-300"],
+  [class~="text-indigo-200"],
+  [class~="text-purple-200"],
+  [class~="text-violet-200"]
+) {
+  color: #174c70 !important;
+}
+
+:not(.webgl-stage) :is(
+  [class~="text-slate-100"],
+  [class~="text-slate-200"],
+  [class~="text-slate-300"],
+  [class~="text-gray-200"],
+  [class~="text-gray-300"]
+) {
+  color: #27414d !important;
+}
+
+/* Soft tinted semantic fills (replacing dark translucent fills) */
+:not(.webgl-stage) :is(
+  [class*="bg-[#BD454B]/15"],
+  [class*="bg-[#BD454B]/18"],
+  [class*="bg-[#BD454B]/20"],
+  [class*="bg-festive-red/1"],
+  [class*="bg-festive-red/2"],
+  [class*="bg-rose-500/"],
+  [class*="bg-rose-400/"],
+  [class*="bg-rose-950/"]
+) {
+  background-color: #fdebed !important;
+  border-color: #d6767c !important;
+}
+
+:not(.webgl-stage) :is(
+  [class*="bg-[#21453B]/30"],
+  [class*="bg-[#21453B]/45"],
+  [class*="bg-[#21453B]/55"],
+  [class*="bg-[#21453B]/60"],
+  [class*="bg-emerald-500/"],
+  [class*="bg-emerald-400/"],
+  [class*="bg-emerald-950/"],
+  [class*="bg-emerald-900/"]
+) {
+  background-color: #e2f5ee !important;
+  border-color: #5ca991 !important;
+}
+
+:not(.webgl-stage) :is(
+  [class*="bg-[#D9B66E]/10"],
+  [class*="bg-[#D9B66E]/15"],
+  [class*="bg-champagne-400/"],
+  [class*="bg-amber-500/"],
+  [class*="bg-amber-400/"],
+  [class*="bg-amber-950/"]
+) {
+  background-color: #fff4d4 !important;
+  border-color: #d29c2d !important;
+}
+
+:not(.webgl-stage) :is(
+  [class*="bg-sky-400/"],
+  [class*="bg-sky-500/"],
+  [class*="bg-sky-950/"]
+) {
+  background-color: #e3f2fc !important;
+  border-color: #6ba8cf !important;
+}
+
+/* Solid dark/crimson/pine/teal buttons & badges ALWAYS get crisp pure white ink */
+:is(
+  [class~="bg-[#D94B4B]"],
+  [class~="bg-[#C8353B]"],
+  [class~="bg-[#BD454B]"],
+  [class~="bg-[#B83A45]"],
+  [class~="bg-[#9E2429]"],
+  [class~="bg-festive-red"],
+  [class~="bg-festive-crimson"],
+  [class~="bg-[#21453B]"],
+  [class~="bg-[#2E7261]"],
+  [class~="bg-[#154C3E]"],
+  [class~="bg-[#1F6A56]"],
+  [class~="bg-[#355F63]"],
+  [class~="bg-[#1E4652]"]
+) {
+  color: #ffffff !important;
+}
+
+:is(
+  [class~="bg-[#D94B4B]"],
+  [class~="bg-[#C8353B]"],
+  [class~="bg-[#BD454B]"],
+  [class~="bg-[#B83A45]"],
+  [class~="bg-[#9E2429]"],
+  [class~="bg-festive-red"],
+  [class~="bg-festive-crimson"],
+  [class~="bg-[#21453B]"],
+  [class~="bg-[#2E7261]"],
+  [class~="bg-[#154C3E]"],
+  [class~="bg-[#1F6A56]"],
+  [class~="bg-[#355F63]"],
+  [class~="bg-[#1E4652]"]
+) :is(span, svg, a, strong, p) {
+  color: #ffffff !important;
+}
+
+/* Solid gold buttons ALWAYS get crisp deep slate ink */
+:is(
+  [class~="bg-[#D9B66E]"],
+  [class~="bg-[#D9A73E]"],
+  [class~="bg-champagne-400"],
+  [class~="from-champagne-400"]
+) {
+  color: #0f2937 !important;
+}
+
+/* WebGL 3D map container preserves its luminous winter night-sky starfield */
+.webgl-stage {
+  background: radial-gradient(circle at 50% 42%, #1a3a61 0%, #0d2038 68%, #071324 100%);
+  color: #f3f5f7;
+}
+
+/* Native select menus */
+select option {
+  background-color: #ffffff;
+  color: #0f2937;
+}
+
+/* Gentle visible snow animation */
 @keyframes winter-snow-drift {
   0% {
     transform: translate3d(0, -10vh, 0);
   }
   50% {
-    transform: translate3d(16px, 46vh, 0);
+    transform: translate3d(18px, 46vh, 0);
   }
   100% {
-    transform: translate3d(-12px, 108vh, 0);
+    transform: translate3d(-14px, 108vh, 0);
   }
 }
 
 @keyframes winter-twinkle {
   0%,
   100% {
-    opacity: 0.22;
+    opacity: 0.35;
   }
   50% {
-    opacity: 0.7;
+    opacity: 0.85;
   }
 }
 

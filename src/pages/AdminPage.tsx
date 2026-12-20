@@ -30,7 +30,12 @@ import { StatCard } from '@/components/common/StatCard';
 import { WinterPanel } from '@/components/common/WinterPanel';
 import { DEMO_GROUP_CODE } from '@/core/demoSeed';
 import { analyzeFeasibility } from '@/core/solver';
-import type { ExclusionRule, Participant, SanitizedExchangeGroup } from '@/core/types';
+import type {
+  ExclusionRule,
+  IssuedParticipantToken,
+  Participant,
+  SanitizedExchangeGroup,
+} from '@/core/types';
 import { exchangeClient, IS_LIVE_AWS, saveOrganizerKey } from '@/services/exchangeClient';
 
 export const AdminPage: React.FC = () => {
@@ -42,6 +47,10 @@ export const AdminPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  // One-time reveal tokens held ONLY in memory immediately after creation/add.
+  // Never returned by GET /groups/:code so organizers cannot spy on participants.
+  const [issuedTokensMap, setIssuedTokensMap] = useState<Record<string, IssuedParticipantToken>>({});
 
   const [nameInput, setNameInput] = useState('');
   const [budgetMinInput, setBudgetMinInput] = useState(25);
@@ -117,7 +126,7 @@ export const AdminPage: React.FC = () => {
       id: p.id,
       name: p.name,
       city: p.city,
-      token: p.token,
+      token: '',
       status: p.status,
       revealedAt: p.revealedAt,
       giftStatus: p.giftStatus,
@@ -140,7 +149,7 @@ export const AdminPage: React.FC = () => {
   }, [group]);
 
   const persistGroupChanges = async (
-    nextParticipants: Array<{ id?: string; name: string; city: string; token?: string }>,
+    nextParticipants: Array<{ id?: string; name: string; city: string }>,
     nextExclusions: ExclusionRule[],
     successMessage: string,
   ) => {
@@ -149,7 +158,7 @@ export const AdminPage: React.FC = () => {
     setError(null);
     setNotice(null);
     try {
-      const updated = await exchangeClient.updateGroup(group.code, {
+      const res = await exchangeClient.updateGroup(group.code, {
         name: nameInput,
         budgetMin: budgetMinInput,
         budgetMax: budgetMaxInput,
@@ -158,8 +167,17 @@ export const AdminPage: React.FC = () => {
         participants: nextParticipants,
         exclusions: nextExclusions,
       });
-      setGroup(updated);
-      syncFormFromGroup(updated);
+      setGroup(res.group);
+      syncFormFromGroup(res.group);
+      if (res.issuedTokens.length > 0) {
+        setIssuedTokensMap((prev) => {
+          const next = { ...prev };
+          for (const item of res.issuedTokens) {
+            next[item.participantId] = item;
+          }
+          return next;
+        });
+      }
       setNotice(successMessage);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update group.');
@@ -171,46 +189,83 @@ export const AdminPage: React.FC = () => {
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!group) return;
-    await persistGroupChanges(
-      group.participants.map((p) => ({ id: p.id, name: p.name, city: p.city, token: p.token })),
-      group.exclusions,
-      'Group budget and details saved.',
-    );
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const payload =
+        group.status === 'drawn'
+          ? { name: nameInput, exchangeDate: exchangeDateInput }
+          : {
+              name: nameInput,
+              budgetMin: budgetMinInput,
+              budgetMax: budgetMaxInput,
+              currency: currencyInput,
+              exchangeDate: exchangeDateInput,
+            };
+      const res = await exchangeClient.updateGroup(group.code, payload);
+      setGroup(res.group);
+      syncFormFromGroup(res.group);
+      setNotice(
+        group.status === 'drawn'
+          ? 'Group title and ship-by date saved (budget is locked after matching).'
+          : 'Group budget and details saved.',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update group.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleAddParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!group || !newParticipantName.trim()) return;
-    const next = [
-      ...group.participants.map((p) => ({
-        id: p.id,
-        name: p.name,
-        city: p.city,
-        token: p.token,
-      })),
-      {
-        name: newParticipantName.trim(),
-        city: newParticipantCity.trim() || 'Remote',
-      },
-    ];
-    setNewParticipantName('');
-    setNewParticipantCity('');
-    await persistGroupChanges(
-      next,
-      group.exclusions,
-      'Participant added with a unique secret token.',
-    );
+    const name = newParticipantName.trim();
+    const city = newParticipantCity.trim() || 'Remote';
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await exchangeClient.addParticipant(group.code, { name, city });
+      setNewParticipantName('');
+      setNewParticipantCity('');
+      setGroup(res.group);
+      syncFormFromGroup(res.group);
+      setIssuedTokensMap((prev) => ({
+        ...prev,
+        [res.issuedToken.participantId]: res.issuedToken,
+      }));
+      setNotice(
+        `Added ${res.issuedToken.name}. Copy their one-time reveal link now — it is hidden after reload.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add participant.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleRemoveParticipant = async (participantId: string) => {
     if (!group) return;
-    const nextParticipants = group.participants
-      .filter((p) => p.id !== participantId)
-      .map((p) => ({ id: p.id, name: p.name, city: p.city, token: p.token }));
-    const nextExclusions = group.exclusions.filter(
-      (ex) => ex.fromId !== participantId && ex.toId !== participantId,
-    );
-    await persistGroupChanges(nextParticipants, nextExclusions, 'Participant removed.');
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await exchangeClient.removeParticipant(group.code, participantId);
+      setGroup(updated);
+      syncFormFromGroup(updated);
+      setIssuedTokensMap((prev) => {
+        const next = { ...prev };
+        delete next[participantId];
+        return next;
+      });
+      setNotice('Participant removed.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove participant.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleAddExclusion = async (e: React.FormEvent) => {
@@ -239,7 +294,7 @@ export const AdminPage: React.FC = () => {
     };
     setRuleReason('');
     await persistGroupChanges(
-      group.participants.map((p) => ({ id: p.id, name: p.name, city: p.city, token: p.token })),
+      group.participants.map((p) => ({ id: p.id, name: p.name, city: p.city })),
       [...group.exclusions, newRule],
       'Off-limits rule added.',
     );
@@ -248,7 +303,7 @@ export const AdminPage: React.FC = () => {
   const handleRemoveExclusion = async (ruleId: string) => {
     if (!group) return;
     await persistGroupChanges(
-      group.participants.map((p) => ({ id: p.id, name: p.name, city: p.city, token: p.token })),
+      group.participants.map((p) => ({ id: p.id, name: p.name, city: p.city })),
       group.exclusions.filter((ex) => ex.id !== ruleId),
       'Off-limits rule removed.',
     );
@@ -256,11 +311,20 @@ export const AdminPage: React.FC = () => {
 
   const handleRunDraw = async () => {
     if (!group) return;
+    const forceRedraw = group.status === 'drawn';
+    if (
+      forceRedraw &&
+      !window.confirm(
+        'Re-running the draw will replace all current assignments and reset reveal status. Continue?',
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const updated = await exchangeClient.runDraw(group.code);
+      const updated = await exchangeClient.runDraw(group.code, undefined, forceRedraw);
       setGroup(updated);
       setNotice(
         `Valid draw sealed for ${updated.assignmentCount} participants! Share each person's secret reveal link — assignments remain hidden from you.`,
@@ -319,10 +383,19 @@ export const AdminPage: React.FC = () => {
       setActiveCode(res.group.code);
       syncFormFromGroup(res.group);
       setAvailableCodes(exchangeClient.listLocalGroupCodes());
+      if (res.issuedTokens.length > 0) {
+        const nextMap: Record<string, IssuedParticipantToken> = {};
+        for (const item of res.issuedTokens) {
+          nextMap[item.participantId] = item;
+        }
+        setIssuedTokensMap(nextMap);
+      }
       setShowNewGroupForm(false);
       setNewGroupName('');
       setNewGroupCode('');
-      setNotice(`Created group ${res.group.code}. Save your Organizer Key: ${res.organizerKey}`);
+      setNotice(
+        `Created group ${res.group.code}. Save your Organizer Key: ${res.organizerKey} — and share the one-time reveal links below before refreshing.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create group.');
     } finally {
@@ -347,6 +420,18 @@ export const AdminPage: React.FC = () => {
     setAvailableCodes(exchangeClient.listLocalGroupCodes());
     setError(null);
     setNotice('Reset demo group WINTER-24 with fresh valid assignments.');
+  };
+
+  const copyInviteLink = async () => {
+    if (!group) return;
+    const url = `${window.location.origin}/join/${encodeURIComponent(group.code)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      setNotice(`Invite link: ${url}`);
+    }
   };
 
   const copyRevealLink = async (token: string) => {
@@ -682,31 +767,35 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="number"
                         min={0}
+                        disabled={group.status === 'drawn'}
                         value={budgetMinInput}
                         onChange={(e) => setBudgetMinInput(Number(e.target.value))}
-                        className="snow-input"
+                        className="snow-input disabled:opacity-50"
                       />
                       <span className="text-xs text-[#AAB5C3]">–</span>
                       <input
                         type="number"
                         min={1}
+                        disabled={group.status === 'drawn'}
                         value={budgetMaxInput}
                         onChange={(e) => setBudgetMaxInput(Number(e.target.value))}
-                        className="snow-input"
+                        className="snow-input disabled:opacity-50"
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[100px_1fr]">
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-[#AAB5C3]">
                         Currency
                       </label>
                       <select
+                        disabled={group.status === 'drawn'}
                         value={currencyInput}
                         onChange={(e) => setCurrencyInput(e.target.value)}
-                        className="snow-input"
+                        className="snow-input disabled:opacity-50"
                       >
                         <option value="USD">USD</option>
+                        <option value="INR">INR</option>
                         <option value="CAD">CAD</option>
                         <option value="EUR">EUR</option>
                         <option value="GBP">GBP</option>
@@ -728,40 +817,73 @@ export const AdminPage: React.FC = () => {
               </WinterPanel>
 
               <WinterPanel
-                title="Participants & Reveal Links"
+                title="Participants & Invite Controls"
                 badge={`${group.participants.length} total`}
                 icon={Users}
                 decoration="gift"
               >
-                <form
-                  onSubmit={handleAddParticipant}
-                  className="flex flex-col gap-2 sm:flex-row"
-                >
-                  <input
-                    type="text"
-                    value={newParticipantName}
-                    onChange={(e) => setNewParticipantName(e.target.value)}
-                    placeholder="Friend's name"
-                    className="snow-input flex-1"
-                  />
-                  <input
-                    type="text"
-                    value={newParticipantCity}
-                    onChange={(e) => setNewParticipantCity(e.target.value)}
-                    placeholder="City (e.g. Portland, OR)"
-                    className="snow-input flex-1"
-                  />
-                  <FestiveButton
-                    type="submit"
-                    variant="snow"
-                    size="sm"
-                    disabled={busy || !newParticipantName.trim()}
-                    className="shrink-0"
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Add
-                  </FestiveButton>
-                </form>
+                {group.status === 'setup' ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2E7261]/45 bg-[#21453B]/30 px-3.5 py-2.5 text-xs text-[#E4F7F1]">
+                      <span>
+                        Share this invite link so guests join privately and receive their own secret
+                        token:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void copyInviteLink()}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#2E7261]/55 bg-[#21453B]/60 px-2.5 py-1 text-xs font-semibold text-[#9DE0CC] hover:bg-[#21453B]"
+                      >
+                        {copiedInvite ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            Invite Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            Copy Invite Link
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <form
+                      onSubmit={handleAddParticipant}
+                      className="flex flex-col gap-2 sm:flex-row"
+                    >
+                      <input
+                        type="text"
+                        value={newParticipantName}
+                        onChange={(e) => setNewParticipantName(e.target.value)}
+                        placeholder="Friend's name"
+                        className="snow-input flex-1"
+                      />
+                      <input
+                        type="text"
+                        value={newParticipantCity}
+                        onChange={(e) => setNewParticipantCity(e.target.value)}
+                        placeholder="City (e.g. Mumbai, Maharashtra)"
+                        className="snow-input flex-1"
+                      />
+                      <FestiveButton
+                        type="submit"
+                        variant="snow"
+                        size="sm"
+                        disabled={busy || !newParticipantName.trim()}
+                        className="shrink-0"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                        Add
+                      </FestiveButton>
+                    </form>
+                  </div>
+                ) : (
+                  <p className="rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-xs text-[#AAB5C3]">
+                    Roster is locked after matching to protect existing envelopes. If someone drops
+                    out, click <strong>Dropout</strong> next to their name to run zero-spoil repair.
+                  </p>
+                )}
 
                 {group.participants.length === 0 ? (
                   <div className="mt-5">
@@ -775,6 +897,7 @@ export const AdminPage: React.FC = () => {
                   <ul className="mt-5 space-y-2.5">
                     {group.participants.map((p) => {
                       const isDropped = p.status === 'dropped';
+                      const oneTimeIssued = issuedTokensMap[p.id];
                       return (
                         <li
                           key={p.id}
@@ -818,12 +941,19 @@ export const AdminPage: React.FC = () => {
                             </div>
 
                             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#AAB5C3]">
-                              <span>
-                                Token:{' '}
-                                <code className="rounded border border-[#A9C9DB]/20 bg-[#172638] px-1.5 py-0.5 font-mono font-semibold text-[#F4E9D7]">
-                                  {p.token}
-                                </code>
-                              </span>
+                              {oneTimeIssued ? (
+                                <span>
+                                  One-time Token:{' '}
+                                  <code className="rounded border border-[#D9B66E]/35 bg-[#172638] px-1.5 py-0.5 font-mono font-semibold text-[#F4E9D7]">
+                                    {oneTimeIssued.token}
+                                  </code>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-[#7AD0B8]">
+                                  <EyeOff className="h-3 w-3" aria-hidden="true" />
+                                  Token sealed (private)
+                                </span>
+                              )}
                               <span>·</span>
                               <span>{p.wishlistCount} wishlist items</span>
                               {group.status === 'drawn' && !isDropped && (
@@ -836,14 +966,14 @@ export const AdminPage: React.FC = () => {
                           </div>
 
                           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                            {!isDropped && (
+                            {!isDropped && oneTimeIssued && (
                               <>
                                 <button
                                   type="button"
-                                  onClick={() => void copyRevealLink(p.token)}
+                                  onClick={() => void copyRevealLink(oneTimeIssued.token)}
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#A9C9DB]/20 bg-[#172638] px-2.5 py-1.5 text-xs font-semibold text-[#AAB5C3] hover:text-[#F3F5F7]"
                                 >
-                                  {copiedToken === p.token ? (
+                                  {copiedToken === oneTimeIssued.token ? (
                                     <>
                                       <Check className="h-3.5 w-3.5 text-[#7AD0B8]" />
                                       Copied
@@ -857,7 +987,7 @@ export const AdminPage: React.FC = () => {
                                 </button>
 
                                 <Link
-                                  to={`/reveal?code=${encodeURIComponent(group.code)}&token=${encodeURIComponent(p.token)}`}
+                                  to={oneTimeIssued.revealPath}
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#2E7261]/55 bg-[#21453B]/45 px-2.5 py-1.5 text-xs font-semibold text-[#9DE0CC] hover:bg-[#21453B]/75"
                                 >
                                   Open
@@ -960,11 +1090,11 @@ export const AdminPage: React.FC = () => {
                     type="submit"
                     variant="ice"
                     size="sm"
-                    disabled={busy || activeParticipants.length < 2}
+                    disabled={busy || group.status === 'drawn' || activeParticipants.length < 2}
                     className="w-full"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    Add Off-Limits Rule
+                    {group.status === 'drawn' ? 'Rules Locked After Draw' : 'Add Off-Limits Rule'}
                   </FestiveButton>
                 </form>
 
@@ -1002,9 +1132,9 @@ export const AdminPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleRemoveExclusion(rule.id)}
-                          disabled={busy}
+                          disabled={busy || group.status === 'drawn'}
                           aria-label="Delete exclusion rule"
-                          className="rounded p-1 text-[#AAB5C3] hover:bg-[#BD454B]/20 hover:text-[#F4E9D7]"
+                          className="rounded p-1 text-[#AAB5C3] hover:bg-[#BD454B]/20 hover:text-[#F4E9D7] disabled:opacity-40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
