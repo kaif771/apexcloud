@@ -14,23 +14,23 @@ export const NavigationBar: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-xl px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+    `rounded-md px-3.5 py-2 text-xs font-black transition sm:text-sm ${
       isActive
-        ? 'border border-[#A9C9DB]/35 bg-[#172638] text-[#F4E9D7]'
-        : 'border border-transparent text-[#AAB5C3] hover:bg-[#172638]/60 hover:text-[#F3F5F7]'
+        ? 'border-2 border-[#355F63] bg-[#C8EFED] text-[#18384A] shadow-[3px_3px_0_#355F63]'
+        : 'border-2 border-transparent text-[#55717A] hover:border-[#9FD1CE] hover:bg-white/70 hover:text-[#18384A]'
     }`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#A9C9DB]/15 bg-[#080F1C]/92 backdrop-blur-lg">
+    <header className="sticky top-0 z-30 border-b-2 border-[#355F63] bg-[#EFFBFC]/95 backdrop-blur-lg">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           to="/"
           className="inline-flex items-center gap-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#A9C9DB]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#F4E9D7]/25 bg-[#BD454B] text-[#F4E9D7]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-md border-2 border-[#7E3033] bg-[#D94B4B] text-[#FFFDF2] shadow-[3px_3px_0_#355F63]">
             <Gift className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="font-display text-base font-semibold tracking-tight text-[#F3F5F7] sm:text-lg">
+          <span className="font-display text-base font-black tracking-tight text-[#18384A] sm:text-lg">
             Secret Santa, Sorted
           </span>
         </Link>

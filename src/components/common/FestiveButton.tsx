@@ -9,9 +9,9 @@ interface FestiveButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const VARIANT_STYLES: Record<FestiveButtonVariant, string> = {
   crimson:
-    'bg-[#BD454B] text-[#F3F5F7] border border-[#F4E9D7]/20 shadow-crimson hover:bg-[#9E3439]',
+    'bg-[#D94B4B] text-[#FFFDF2] border-2 border-[#7E3033] shadow-[4px_4px_0_#7E3033] hover:bg-[#B83A45] hover:-translate-y-0.5',
   snow:
-    'bg-[#F4E9D7] text-[#080F1C] border border-[#F4E9D7] shadow-snow hover:bg-[#EAE0CE]',
+    'bg-[#FFFDF2] text-[#18384A] border-2 border-[#355F63] shadow-[4px_4px_0_#355F63] hover:bg-[#EFFFFF] hover:-translate-y-0.5',
   ice:
     'bg-[#111B2A] text-[#F3F5F7] border border-[#A9C9DB]/30 hover:border-[#A9C9DB]/60 hover:bg-[#172638]',
   gold:
@@ -23,7 +23,7 @@ const VARIANT_STYLES: Record<FestiveButtonVariant, string> = {
 const SIZE_STYLES = {
   sm: 'px-3.5 py-2 text-xs rounded-xl',
   md: 'px-4 py-2.5 text-xs sm:text-sm rounded-xl',
-  lg: 'px-6 py-3.5 text-sm rounded-xl',
+  lg: 'px-6 py-3.5 text-sm rounded-md',
 };
 
 export const FestiveButton: React.FC<FestiveButtonProps> = ({

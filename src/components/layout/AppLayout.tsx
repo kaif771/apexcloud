@@ -9,7 +9,7 @@ export const AppLayout: React.FC = () => {
   const { pathname } = useLocation();
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-[#080F1C] bg-winter-radial text-[#F3F5F7]">
+    <div className="relative flex min-h-screen flex-col bg-[#DFF7FF] text-[#18384A]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px)', backgroundSize: '32px 32px' }}>
       <SnowfallBackground density="subtle" showDecorations />
       <NavigationBar />
 
@@ -26,12 +26,12 @@ export const AppLayout: React.FC = () => {
         </div>
       </main>
 
-      <footer className="relative z-10 border-t border-[#A9C9DB]/15 bg-[#101D30]">
+      <footer className="relative z-10 border-t-2 border-[#355F63] bg-[#EFFBFC]">
         <div
           aria-hidden="true"
           className="h-[4px] w-full bg-gradient-to-r from-[#101D30] via-[#F4E9D7]/60 to-[#101D30]"
         />
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-[#AAB5C3] sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-[#55717A] sm:flex-row sm:px-6">
           <div className="flex items-center gap-2.5">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F4E9D7]/20 bg-[#BD454B] text-[#F4E9D7]">
               <Gift className="h-3.5 w-3.5" aria-hidden="true" />

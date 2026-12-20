@@ -5,14 +5,23 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
-    background-color: #080f1c;
-    color: #f3f5f7;
+    font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+    background-color: #dff7ff;
+    color: #18384a;
     overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: 'Courier New', Courier, monospace;
+    letter-spacing: 0;
   }
 
   ::-webkit-scrollbar {
@@ -36,7 +45,7 @@
 
 @layer components {
   .winter-panel {
-    @apply rounded-2xl border border-[#A9C9DB]/15 bg-[#172638] shadow-winter overflow-hidden;
+    @apply overflow-hidden rounded-lg border-2 border-[#355f63] bg-[#fffdf2] shadow-[5px_5px_0_#8bc5ca];
   }
 
   .winter-card {
@@ -70,6 +79,44 @@
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
+}
+
+/* Pixel-festive theme remap for existing hardcoded utility classes. */
+[class~="text-[#F3F5F7]"],
+[class~="text-frost-white"] {
+  color: #18384a !important;
+}
+
+[class~="text-[#F4E9D7]"],
+[class~="text-[#E3EAF0]"],
+[class~="text-[#A9C9DB]"] {
+  color: #355f63 !important;
+}
+
+[class~="text-[#AAB5C3]"],
+[class~="text-[#738294]"],
+[class~="text-frost-muted"] {
+  color: #55717a !important;
+}
+
+[class~="text-[#FFFDF2]"] {
+  color: #fffdf2 !important;
+}
+
+[class~="bg-[#111B2A]"],
+[class~="bg-[#172638]"],
+[class~="bg-[#101D30]"],
+[class~="bg-[#080F1C]"],
+[class~="bg-[#060B15]"],
+[class~="bg-[#060B19]"],
+[class~="bg-[#0B132B]/95"] {
+  background-color: #fffdf2 !important;
+}
+
+[class~="border-[#A9C9DB]/15"],
+[class~="border-[#A9C9DB]/20"],
+[class~="border-[#A9C9DB]/25"] {
+  border-color: #9dcfd1 !important;
 }
 
 @keyframes winter-snow-drift {

@@ -21,7 +21,7 @@ export const ChristmasCard: React.FC<ChristmasCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative overflow-hidden rounded-xl border border-[#A9C9DB]/15 bg-[#111B2A] transition duration-200 ${
+      className={`relative overflow-hidden rounded-md border-2 border-[#355F63] bg-[#FFFDF2] text-[#18384A] shadow-[4px_4px_0_#B6DDE0] transition duration-200 ${
         interactive
           ? 'cursor-pointer hover:-translate-y-0.5 hover:border-[#A9C9DB]/35 hover:shadow-ice'
           : ''

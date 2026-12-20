@@ -32,7 +32,7 @@ export const WinterPanel: React.FC<WinterPanelProps> = ({
 }) => {
   return (
     <section
-      className={`overflow-hidden rounded-2xl border border-[#A9C9DB]/15 bg-[#172638] shadow-winter ${className}`}
+      className={`overflow-hidden rounded-lg border-2 border-[#355F63] bg-[#FFFDF2] shadow-[5px_5px_0_#8BC5CA] ${className}`}
     >
       {title ? (
         <SnowHeader

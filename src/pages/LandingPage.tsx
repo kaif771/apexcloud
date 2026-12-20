@@ -91,7 +91,7 @@ export const LandingPage: React.FC = () => {
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="relative overflow-hidden rounded-3xl border border-[#A9C9DB]/20 bg-[#080F1C]"
+        className="relative overflow-hidden rounded-lg border-2 border-[#355F63] bg-[#DFF7FF] shadow-[8px_8px_0_#8BC5CA]"
       >
         {/* Organic wavy snow rim */}
         <svg
@@ -114,25 +114,25 @@ export const LandingPage: React.FC = () => {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-b from-[#080F1C]/90 via-[#080F1C]/60 to-[#080F1C]/85"
+            className="absolute inset-0 bg-gradient-to-b from-[#DFF7FF]/75 via-[#DFF7FF]/25 to-[#B7E0D4]/75"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#080F1C]/85 via-[#080F1C]/40 to-transparent"
+            className="absolute inset-0 bg-gradient-to-r from-[#FFFDF2]/95 via-[#FFFDF2]/55 to-transparent"
           />
 
           <div className="relative z-10 flex min-h-[420px] flex-col justify-between p-6 pt-12 sm:min-h-[460px] sm:p-10 sm:pt-14">
             <div className="max-w-2xl space-y-5">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#F4E9D7]/25 bg-[#101D30]/85 px-3.5 py-1.5 text-xs font-medium text-[#F4E9D7] backdrop-blur-sm">
+              <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#355F63] bg-[#FFFDF2] px-3.5 py-1.5 text-xs font-black text-[#355F63] shadow-[3px_3px_0_#355F63] backdrop-blur-sm">
                 <Snowflake className="h-3.5 w-3.5 text-[#A9C9DB]" />
                 <span>Secret Santa, Sorted</span>
               </span>
 
-              <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight text-[#F3F5F7] sm:text-5xl lg:text-[3.4rem]">
-                A Christmas Mystery, <span className="text-snow-gradient">Made Magical.</span>
+              <h1 className="font-display text-4xl font-black leading-[1.12] tracking-tight text-[#18384A] sm:text-5xl lg:text-[3.4rem]">
+                A Christmas Mystery, <span className="text-[#D94B4B]">Made Magical.</span>
               </h1>
 
-              <p className="max-w-xl text-sm leading-relaxed text-[#E3EAF0] sm:text-base">
+              <p className="max-w-xl text-sm font-semibold leading-relaxed text-[#355F63] sm:text-base">
                 Host effortless holiday gift exchanges with private match envelopes, curated
                 wishlists, zero-spoil dropout repair, and festive mystery missions.
               </p>
