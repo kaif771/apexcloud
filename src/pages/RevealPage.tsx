@@ -30,6 +30,10 @@ import type {
   WishlistPriority,
 } from '@/core/types';
 import { exchangeClient, IS_LIVE_AWS } from '@/services/exchangeClient';
+import {
+  clearActiveParticipantSession,
+  setActiveParticipantSession,
+} from '@/services/giftGenieClient';
 
 const SAMPLE_TOKENS = [
   { name: 'Maya', city: 'Seattle', token: 'ELF-MAYA' },
@@ -71,10 +75,15 @@ export const RevealPage: React.FC = () => {
         const res = await exchangeClient.fetchRevealView(code, token, markRevealed);
         setView(res);
         setActiveToken(token.trim().toUpperCase());
+        setActiveParticipantSession({
+          eventCode: res.group.code,
+          token: res.me.token ?? token.trim().toUpperCase(),
+        });
         setCityInput(res.me.city);
         setShippingNoteInput(res.me.shippingNote ?? '');
       } catch (err) {
         setView(null);
+        clearActiveParticipantSession();
         setError(err instanceof Error ? err.message : 'Unable to open reveal.');
       } finally {
         setLoading(false);

@@ -1,4 +1,4 @@
-import { invokeBedrockConverse, BedrockServiceError } from '../services/bedrockService.mjs';
+import { invokeGroqChat, GroqServiceError } from '../services/groqService.mjs';
 import {
   parseAgentJson,
   validateFinalRecommendations,
@@ -36,6 +36,7 @@ export async function runSantaRecommendationAgent({
   currency,
   auditSummary,
   converseFn,
+  completionFn,
   env,
 }) {
   const userPrompt = JSON.stringify({
@@ -46,23 +47,23 @@ export async function runSantaRecommendationAgent({
     audit_summary: auditSummary,
   });
 
-  const result = await invokeBedrockConverse({
+  const result = await invokeGroqChat({
     systemPrompt: SYSTEM_PROMPT,
     userPrompt,
     temperature: 0.35,
-    maxTokens: 900,
-    converseFn,
+    maxTokens: 1800,
+    completionFn: completionFn || converseFn,
     env,
   });
 
   const parsed = parseAgentJson(result.text);
   if (!parsed.ok) {
-    throw new BedrockServiceError('MALFORMED_MODEL_OUTPUT', `Agent 4: ${parsed.error}`, 502);
+    throw new GroqServiceError('MALFORMED_MODEL_OUTPUT', `Agent 4: ${parsed.error}`, 502);
   }
 
   const validated = validateFinalRecommendations(parsed.data, budgetMax, currency);
   if (!validated.ok) {
-    throw new BedrockServiceError('MALFORMED_MODEL_OUTPUT', `Agent 4: ${validated.error}`, 502);
+    throw new GroqServiceError('MALFORMED_MODEL_OUTPUT', `Agent 4: ${validated.error}`, 502);
   }
 
   return validated.value;

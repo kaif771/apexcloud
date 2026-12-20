@@ -1,4 +1,4 @@
-import { invokeBedrockConverse, BedrockServiceError } from '../services/bedrockService.mjs';
+import { invokeGroqChat, GroqServiceError } from '../services/groqService.mjs';
 import { parseAgentJson, validateRecipientProfile } from '../validators/giftGenieValidator.mjs';
 
 const SYSTEM_PROMPT = `You are Agent 1 (Recipient Intelligence Agent) in Santa's Gift Intelligence Network.
@@ -23,6 +23,7 @@ export async function runRecipientIntelligenceAgent({
   currency,
   additionalInstructions,
   converseFn,
+  completionFn,
   env,
 }) {
   const userPrompt = JSON.stringify({
@@ -36,23 +37,23 @@ export async function runRecipientIntelligenceAgent({
     participant_instructions: additionalInstructions || '',
   });
 
-  const result = await invokeBedrockConverse({
+  const result = await invokeGroqChat({
     systemPrompt: SYSTEM_PROMPT,
     userPrompt,
     temperature: 0.2,
     maxTokens: 550,
-    converseFn,
+    completionFn: completionFn || converseFn,
     env,
   });
 
   const parsed = parseAgentJson(result.text);
   if (!parsed.ok) {
-    throw new BedrockServiceError('MALFORMED_MODEL_OUTPUT', `Agent 1: ${parsed.error}`, 502);
+    throw new GroqServiceError('MALFORMED_MODEL_OUTPUT', `Agent 1: ${parsed.error}`, 502);
   }
 
   const validated = validateRecipientProfile(parsed.data);
   if (!validated.ok) {
-    throw new BedrockServiceError('MALFORMED_MODEL_OUTPUT', `Agent 1: ${validated.error}`, 502);
+    throw new GroqServiceError('MALFORMED_MODEL_OUTPUT', `Agent 1: ${validated.error}`, 502);
   }
 
   return validated.value;

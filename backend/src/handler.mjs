@@ -6,7 +6,7 @@ import {
   sanitizeGroupPublic,
 } from './solver.mjs';
 import { aggregateIndiaCityStats } from './services/indiaAnalyticsService.mjs';
-import { BedrockServiceError } from './services/bedrockService.mjs';
+import { GroqServiceError } from './services/groqService.mjs';
 import { orchestrateGiftGenie } from './services/giftGenieOrchestrator.mjs';
 import {
   createDynamoGroupRepository,
@@ -59,7 +59,7 @@ function buildHeaders(origin, cacheControl = 'no-store') {
   return {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Headers': 'Content-Type,x-organizer-key,x-participant-token',
+    'Access-Control-Allow-Headers': 'Content-Type,Authorization,x-organizer-key,x-participant-token',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -204,7 +204,7 @@ export function createHandler({
     return json(
       429,
       { error: message, code: 'RATE_LIMITED' },
-      { extraHeaders: { 'Retry-After': String(Math.max(1, retryAfterSec || 60)) } },
+      { extraHeaders: { 'Retry-After': String(Math.max(1, retryAfterSec || 60)) } }
     );
   }
 
@@ -956,7 +956,7 @@ export function createHandler({
 
       // Multi-Agent Gift Genie endpoint
       if (method === 'POST' && path === '/gift-genie/recommendations') {
-        const reqCheck = validateGiftGenieRequest(body);
+        const reqCheck = validateGiftGenieRequest(body, event.headers);
         if (!reqCheck.ok) {
           return json(reqCheck.statusCode, { error: reqCheck.error, code: reqCheck.code });
         }
@@ -1026,12 +1026,12 @@ export function createHandler({
           });
           return json(200, result);
         } catch (err) {
-          if (err instanceof BedrockServiceError) {
+          if (err instanceof GroqServiceError) {
             return json(err.statusCode, { error: err.message, code: err.code });
           }
           return json(503, {
             error: 'Gift Genie AI is currently unavailable. Please try again later.',
-            code: 'BEDROCK_UNAVAILABLE',
+            code: 'GROQ_UNAVAILABLE',
           });
         }
       }

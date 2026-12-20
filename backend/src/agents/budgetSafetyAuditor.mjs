@@ -1,4 +1,4 @@
-import { invokeBedrockConverse, BedrockServiceError } from '../services/bedrockService.mjs';
+import { invokeGroqChat, GroqServiceError } from '../services/groqService.mjs';
 import {
   deterministicAuditCandidates,
   parseAgentJson,
@@ -26,6 +26,7 @@ export async function runBudgetSafetyAuditor({
   budgetMax,
   currency,
   converseFn,
+  completionFn,
   env,
 }) {
   const userPrompt = JSON.stringify({
@@ -35,23 +36,23 @@ export async function runBudgetSafetyAuditor({
     currency,
   });
 
-  const result = await invokeBedrockConverse({
+  const result = await invokeGroqChat({
     systemPrompt: SYSTEM_PROMPT,
     userPrompt,
     temperature: 0.1,
-    maxTokens: 850,
-    converseFn,
+    maxTokens: 2048,
+    completionFn: completionFn || converseFn,
     env,
   });
 
   const parsed = parseAgentJson(result.text);
   if (!parsed.ok) {
-    throw new BedrockServiceError('MALFORMED_MODEL_OUTPUT', `Agent 3: ${parsed.error}`, 502);
+    throw new GroqServiceError('MALFORMED_MODEL_OUTPUT', `Agent 3: ${parsed.error}`, 502);
   }
 
   const aiAudit = validateAuditorOutput(parsed.data);
   if (!aiAudit.ok) {
-    throw new BedrockServiceError('MALFORMED_MODEL_OUTPUT', `Agent 3: ${aiAudit.error}`, 502);
+    throw new GroqServiceError('MALFORMED_MODEL_OUTPUT', `Agent 3: ${aiAudit.error}`, 502);
   }
 
   // Deterministic backend enforcement: only AI-approved candidates that also pass

@@ -18,31 +18,20 @@ Parameters:
     Type: String
     Default: '*'
     Description: Allowed CORS origin for API Gateway and Lambda responses (set to your Amplify/CloudFront URL in production)
-  BedrockModelId:
+  GroqApiKey:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: GroqCloud API key for Santa's Gift Intelligence Network (set via deployment parameter/secret, never commit)
+  GroqModel:
     Type: String
     Default: ''
-    Description: Amazon Bedrock foundation model ID for Santa's Gift Intelligence Network
-  BedrockRegion:
-    Type: String
-    Default: ''
-    Description: AWS Region where the configured Bedrock foundation model is enabled
-  GiftGenieEnabled:
-    Type: String
-    Default: 'false'
-    AllowedValues:
-      - 'true'
-      - 'false'
-    Description: Explicitly enable Amazon Bedrock Gift Genie calls after verifying model availability
+    Description: Verified Groq model ID available to the account (e.g. from GET /openai/v1/models)
   GiftGenieMaxTokens:
     Type: Number
-    Default: 900
+    Default: 2048
     MinValue: 256
-    MaxValue: 2048
-
-Conditions:
-  HasBedrockModel: !And
-    - !Not [!Equals [!Ref BedrockModelId, '']]
-    - !Not [!Equals [!Ref BedrockRegion, '']]
+    MaxValue: 4096
 
 Resources:
   SecretSantaHttpApi:
@@ -63,6 +52,7 @@ Resources:
           - OPTIONS
         AllowHeaders:
           - Content-Type
+          - Authorization
           - x-organizer-key
           - x-participant-token
         MaxAge: 600
@@ -100,22 +90,12 @@ Resources:
         Variables:
           TABLE_NAME: !Ref GroupsTable
           CORS_ALLOWED_ORIGIN: !Ref AllowedOrigin
-          BEDROCK_MODEL_ID: !Ref BedrockModelId
-          BEDROCK_REGION: !Ref BedrockRegion
+          GROQ_API_KEY: !Ref GroqApiKey
+          GROQ_MODEL: !Ref GroqModel
           GIFT_GENIE_MAX_TOKENS: !Ref GiftGenieMaxTokens
-          GIFT_GENIE_ENABLED: !Ref GiftGenieEnabled
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref GroupsTable
-        - !If
-          - HasBedrockModel
-          - Statement:
-              - Sid: BedrockGiftGenieInvokeModel
-                Effect: Allow
-                Action:
-                  - bedrock:InvokeModel
-                Resource: !Sub 'arn:aws:bedrock:${BedrockRegion}::foundation-model/${BedrockModelId}'
-          - !Ref 'AWS::NoValue'
       Events:
         HealthCheck:
           Type: HttpApi

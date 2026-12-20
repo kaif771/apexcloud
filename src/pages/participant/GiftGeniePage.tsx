@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -8,6 +9,7 @@ import {
   Heart,
   Info,
   Loader2,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -17,13 +19,14 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { WinterPanel } from '@/components/common/WinterPanel';
-import { DEMO_GROUP_CODE } from '@/core/demoSeed';
+import { useAuth } from '@/hooks/useAuth';
 import { useExchangeState } from '@/hooks/useExchangeState';
 import { useToast } from '@/hooks/useToast';
 import { IS_LIVE_AWS } from '@/services/exchangeClient';
 import {
   buildDemoFallbackPreview,
   GenieStageId,
+  getActiveParticipantSession,
   GiftGenieApiError,
   GiftGenieApiResponse,
   GiftGenieRecommendation,
@@ -73,11 +76,14 @@ const AGENT_STAGES: AgentStageMeta[] = [
 ];
 
 export const GiftGeniePage: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
   const { missions, completeMission } = useExchangeState();
   const { showToast } = useToast();
 
-  const [eventCode, setEventCode] = useState<string>(DEMO_GROUP_CODE);
-  const [participantToken, setParticipantToken] = useState<string>('');
+  const activeSession = getActiveParticipantSession();
+  const resolvedEventCode = activeSession?.eventCode || user?.inviteCode || '';
+  const hasAuthenticatedSession = Boolean(isAuthenticated && activeSession?.token);
+
   const [additionalInstructions, setAdditionalInstructions] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -100,8 +106,7 @@ export const GiftGeniePage: React.FC = () => {
 
     try {
       const response = await requestGiftGenieRecommendations({
-        eventCode,
-        participantToken,
+        eventCode: resolvedEventCode,
         additionalInstructions,
       });
       setResult(response);
@@ -131,7 +136,7 @@ export const GiftGeniePage: React.FC = () => {
   const handleLoadDemoFallback = () => {
     setErrorMessage(null);
     setErrorCode(null);
-    setResult(buildDemoFallbackPreview(eventCode, 50, 'USD'));
+    setResult(buildDemoFallbackPreview(resolvedEventCode || 'WINTER-DEMO', 50, 'USD'));
     showToast(
       'Demo Preview Loaded',
       'Showing clearly labeled DEMO DATA cards (not real Amazon Bedrock AI output).',
@@ -140,7 +145,7 @@ export const GiftGeniePage: React.FC = () => {
 
   const handleToggleFavorite = (rec: GiftGenieRecommendation) => {
     const source = result?.source ?? 'demo-fallback';
-    const next = toggleSavedGenieFavorite(rec, eventCode, source);
+    const next = toggleSavedGenieFavorite(rec, resolvedEventCode || 'WINTER-DEMO', source);
     setFavorites(next);
 
     const isNowSaved = next.some(
@@ -169,8 +174,8 @@ export const GiftGeniePage: React.FC = () => {
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D9B66E]/35 bg-[#111B2A]/90 px-3 py-1.5 text-[11px] font-medium text-[#F4E9D7]">
             <Info className="h-3.5 w-3.5 text-[#D9B66E]" />
             {IS_LIVE_AWS
-              ? 'Connected to AWS Lambda Multi-Agent API'
-              : 'Local Prototype Mode (Bedrock Offline)'}
+              ? 'Connected to LangGraph + GroqCloud API'
+              : 'Local Prototype Mode (API Offline)'}
           </span>
         }
       />
@@ -178,9 +183,9 @@ export const GiftGeniePage: React.FC = () => {
       {/* Four-Agent Workflow Visualization */}
       <WinterPanel
         title="Multi-Agent Collaboration Pipeline"
-        subtitle="Sequential execution via AWS Lambda & Amazon Bedrock Converse API. Stages turn green only after backend completion."
+        subtitle="LangGraph StateGraph execution powered by GroqCloud. Stages turn green only after backend completion."
         badge={
-          result?.source === 'aws-bedrock-multi-agent'
+          result?.source === 'groq-langgraph-multi-agent'
             ? `${result.modelCallsUsed} Model Calls`
             : '4 Specialized Agents'
         }
@@ -243,102 +248,113 @@ export const GiftGeniePage: React.FC = () => {
       {/* Request Controls */}
       <WinterPanel
         title="Request Personalized Recommendations"
-        subtitle="Your assigned recipient profile and event budget are resolved securely on the server using your authorized participant token."
+        subtitle="Your exchange group and assigned recipient are resolved securely on the server from your authenticated session."
         decoration="ornament"
       >
-        <form onSubmit={handleGenerate} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label
-                htmlFor="genie-event-code"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
-              >
-                Exchange Group Code
-              </label>
-              <input
-                id="genie-event-code"
-                value={eventCode}
-                onChange={(e) => setEventCode(e.target.value.toUpperCase())}
-                placeholder="e.g. WINTER-2026"
-                required
-                className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="genie-participant-token"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
-              >
-                Authorized Participant Token
-              </label>
-              <input
-                id="genie-participant-token"
-                type="password"
-                value={participantToken}
-                onChange={(e) => setParticipantToken(e.target.value)}
-                placeholder="Your secret reveal token"
-                required
-                className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
-              />
+        {!hasAuthenticatedSession ? (
+          <div className="rounded-2xl border border-[#D9B66E]/35 bg-[#111B2A] p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#D9B66E]" />
+                <div>
+                  <p className="text-sm font-semibold text-[#F4E9D7]">
+                    Participant Session Required or Expired
+                  </p>
+                  <p className="mt-1 text-xs text-[#AAB5C3]">
+                    Please sign in or unlock your exchange reveal first so Gift Genie can securely
+                    verify your assignment without exposing tokens.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to="/reveal"
+                  className="rounded-xl bg-[#BD454B] px-4 py-2 text-xs font-semibold text-[#F3F5F7] transition hover:bg-[#A4373D]"
+                >
+                  Open Exchange Reveal
+                </Link>
+                {!isAuthenticated && (
+                  <Link
+                    to="/login"
+                    className="rounded-xl border border-[#D9B66E]/40 bg-[#172638] px-4 py-2 text-xs font-semibold text-[#F4E9D7]"
+                  >
+                    Sign In
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
-
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label
-                htmlFor="genie-instructions"
-                className="text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
-              >
-                Optional Instructions for the Agents
-              </label>
-              <span className="text-[11px] text-[#AAB5C3]">
-                {additionalInstructions.length}/400
+        ) : (
+          <form onSubmit={handleGenerate} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A9C9DB]/15 bg-[#111B2A] px-3.5 py-2.5 text-xs">
+              <span className="text-[#AAB5C3]">
+                Authenticated Exchange Group:{' '}
+                <strong className="font-mono text-[#F4E9D7]">
+                  {resolvedEventCode || 'Active Session'}
+                </strong>
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#2E7261]/50 bg-[#21453B]/50 px-2.5 py-0.5 text-[10px] font-semibold text-[#7AD0B8]">
+                <ShieldCheck className="h-3 w-3" />
+                Bearer Session Verified
               </span>
             </div>
-            <textarea
-              id="genie-instructions"
-              rows={2}
-              maxLength={400}
-              value={additionalInstructions}
-              onChange={(e) => setAdditionalInstructions(e.target.value)}
-              placeholder="e.g. Suggest something practical, compact for shipping, and cozy for winter evenings."
-              className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
-            />
-          </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#BD454B] px-5 py-2.5 text-sm font-semibold text-[#F3F5F7] shadow-winter transition hover:bg-[#A4373D] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Consulting 4 Agents...
-                </>
-              ) : (
-                <>
-                  <Wand2 className="h-4 w-4" />
-                  Generate Gift Ideas
-                </>
-              )}
-            </button>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label
+                  htmlFor="genie-instructions"
+                  className="text-xs font-semibold uppercase tracking-wider text-[#AAB5C3]"
+                >
+                  Optional Instructions for the Agents
+                </label>
+                <span className="text-[11px] text-[#AAB5C3]">
+                  {additionalInstructions.length}/400
+                </span>
+              </div>
+              <textarea
+                id="genie-instructions"
+                rows={2}
+                maxLength={400}
+                value={additionalInstructions}
+                onChange={(e) => setAdditionalInstructions(e.target.value)}
+                placeholder="e.g. Suggest something practical, compact for shipping, and cozy for winter evenings."
+                className="w-full rounded-xl border border-[#A9C9DB]/20 bg-[#111B2A] px-3.5 py-2.5 text-sm text-[#F3F5F7] placeholder:text-[#AAB5C3]/60 focus:border-[#D9B66E]/55 focus:outline-none"
+              />
+            </div>
 
-            {result && (
+            <div className="flex flex-wrap items-center gap-3">
               <button
-                type="button"
+                type="submit"
                 disabled={loading}
-                onClick={() => handleGenerate()}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D9B66E]/40 bg-[#111B2A] px-4 py-2.5 text-sm font-medium text-[#F4E9D7] transition hover:bg-[#101D30] disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#BD454B] px-5 py-2.5 text-sm font-semibold text-[#F3F5F7] shadow-winter transition hover:bg-[#A4373D] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <RefreshCw className="h-4 w-4 text-[#D9B66E]" />
-                Generate Again
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Consulting 4 Agents...
+                  </>
+                ) : (
+                  <>
+                    <Wand2 className="h-4 w-4" />
+                    Generate Gift Ideas
+                  </>
+                )}
               </button>
-            )}
-          </div>
-        </form>
+
+              {result && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleGenerate()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#D9B66E]/40 bg-[#111B2A] px-4 py-2.5 text-sm font-medium text-[#F4E9D7] transition hover:bg-[#101D30] disabled:opacity-60"
+                >
+                  <RefreshCw className="h-4 w-4 text-[#D9B66E]" />
+                  Generate Again
+                </button>
+              )}
+            </div>
+          </form>
+        )}
       </WinterPanel>
 
       {/* Unavailable / Error State */}
@@ -360,9 +376,11 @@ export const GiftGeniePage: React.FC = () => {
               </div>
             </div>
 
-            {(errorCode === 'BEDROCK_NOT_CONFIGURED' ||
-              errorCode === 'BEDROCK_UNAVAILABLE' ||
-              errorCode === 'BEDROCK_MODEL_UNAVAILABLE') && (
+            {(errorCode === 'GROQ_BACKEND_OFFLINE' ||
+              errorCode === 'GROQ_API_KEY_MISSING' ||
+              errorCode === 'GROQ_MODEL_MISSING' ||
+              errorCode === 'GROQ_UNAVAILABLE' ||
+              errorCode === 'GROQ_MODEL_UNAVAILABLE') && (
               <button
                 type="button"
                 onClick={handleLoadDemoFallback}
@@ -380,8 +398,8 @@ export const GiftGeniePage: React.FC = () => {
         <div className="space-y-4">
           {result.source === 'demo-fallback' && (
             <div className="rounded-2xl border border-[#D9B66E]/45 bg-[#D9B66E]/10 px-4 py-3 text-xs text-[#F4E9D7]">
-              <strong>DEMO DATA:</strong> Amazon Bedrock is not connected in this browser session.
-              The cards below are sample development placeholders, not AI-generated output.
+              <strong>DEMO DATA:</strong> Live GroqCloud backend is not connected in this browser
+              session. The cards below are sample development placeholders, not AI-generated output.
             </div>
           )}
 

@@ -9,10 +9,10 @@ import {
   validateRecipientProfile,
 } from '../src/validators/giftGenieValidator.mjs';
 import {
-  BedrockServiceError,
-  invokeBedrockConverse,
-  mapBedrockError,
-} from '../src/services/bedrockService.mjs';
+  GroqServiceError,
+  invokeGroqChat,
+  mapGroqHttpError,
+} from '../src/services/groqService.mjs';
 import { orchestrateGiftGenie } from '../src/services/giftGenieOrchestrator.mjs';
 
 const VALID_PROFILE = {
@@ -35,6 +35,14 @@ function makeCandidate(name, min, max, overrides = {}) {
     reason: 'Connects directly to cozy winter morning and reading habits.',
     personalization_tip: 'Include a handwritten holiday note.',
     ...overrides,
+  };
+}
+
+function makeGroqReply(content) {
+  return {
+    choices: [{ message: { content } }],
+    usage: { total_tokens: 180 },
+    model: 'llama-3.3-70b-versatile',
   };
 }
 
@@ -152,7 +160,7 @@ test('validateFinalRecommendations enforces exact 3 distinct budget-compliant re
   );
 });
 
-test('orchestrateGiftGenie executes all 4 agents sequentially and returns 3 recommendations', async () => {
+test('orchestrateGiftGenie runs LangGraph StateGraph across all 4 agents via Groq and returns 3 recommendations without PII', async () => {
   let callIndex = 0;
   const mockResponses = [
     JSON.stringify(VALID_PROFILE),
@@ -219,11 +227,10 @@ test('orchestrateGiftGenie executes all 4 agents sequentially and returns 3 reco
     budgetMax: 50,
     currency: 'USD',
     recipientSignals: { wishlist: [{ title: 'Pour-over coffee gear' }] },
-    converseFn: async () => ({
-      output: { message: { content: [{ text: mockResponses[callIndex++] }] } },
-    }),
+    completionFn: async () => makeGroqReply(mockResponses[callIndex++]),
   });
 
+  assert.equal(result.source, 'groq-langgraph-multi-agent');
   assert.equal(result.modelCallsUsed, 4);
   assert.equal(result.retryCount, 0);
   assert.equal(result.recommendations.length, 3);
@@ -233,9 +240,10 @@ test('orchestrateGiftGenie executes all 4 agents sequentially and returns 3 reco
     'budget_safety_auditor',
     'santa_recommendation',
   ]);
+  assert.equal(JSON.stringify(result).includes('GROQ_API_KEY'), false);
 });
 
-test('orchestrateGiftGenie limits controlled regeneration to 1 attempt and fails cleanly if <3 remain', async () => {
+test('orchestrateGiftGenie LangGraph controlled regeneration stops after 1 retry if <3 approved remain', async () => {
   let calls = 0;
   const underTwoCandidates = [
     makeCandidate('Valid Gift 1', 15, 25),
@@ -271,25 +279,30 @@ test('orchestrateGiftGenie limits controlled regeneration to 1 attempt and fails
         budgetMax: 50,
         currency: 'USD',
         recipientSignals: { wishlist: [{ title: 'Coffee' }] },
-        converseFn: async () => ({
-          output: { message: { content: [{ text: responses[calls++] }] } },
-        }),
+        completionFn: async () => makeGroqReply(responses[calls++]),
       }),
-    (err) => err instanceof BedrockServiceError && err.code === 'INSUFFICIENT_RECOMMENDATIONS',
+    (err) => err instanceof GroqServiceError && err.code === 'INSUFFICIENT_RECOMMENDATIONS',
   );
 
   // 1 (Agent1) + 2 (Agent2+3) + 2 (1 controlled retry of Agent2+3) = 5 calls max
   assert.equal(calls, 5);
 });
 
-test('validateGiftGenieRequest rejects missing/unauthorized participant token', () => {
-  const missingToken = validateGiftGenieRequest({ eventCode: 'WINTER-2026', participantToken: '' });
+test('validateGiftGenieRequest extracts Bearer token from Authorization header and rejects missing tokens', () => {
+  const bearerOk = validateGiftGenieRequest(
+    { eventCode: 'WINTER-2026', additionalInstructions: 'Cozy gift' },
+    { Authorization: 'Bearer ELF-MAYA' },
+  );
+  assert.equal(bearerOk.ok, true);
+  assert.equal(bearerOk.value.participantToken, 'ELF-MAYA');
+
+  const missingToken = validateGiftGenieRequest({ eventCode: 'WINTER-2026' }, {});
   assert.equal(missingToken.ok, false);
   assert.equal(missingToken.statusCode, 401);
   assert.equal(missingToken.code, 'UNAUTHORIZED_PARTICIPANT');
 });
 
-test('orchestrateGiftGenie rejects missing recipient wishlist without calling Bedrock', async () => {
+test('orchestrateGiftGenie rejects missing recipient wishlist without calling Groq', async () => {
   let called = false;
   await assert.rejects(
     () =>
@@ -298,32 +311,65 @@ test('orchestrateGiftGenie rejects missing recipient wishlist without calling Be
         budgetMax: 50,
         currency: 'USD',
         recipientSignals: { wishlist: [], shippingNote: '' },
-        converseFn: async () => {
+        completionFn: async () => {
           called = true;
           return {};
         },
       }),
-    (err) => err instanceof BedrockServiceError && err.code === 'MISSING_WISHLIST',
+    (err) => err instanceof GroqServiceError && err.code === 'MISSING_WISHLIST',
   );
   assert.equal(called, false);
 });
 
-test('Bedrock unavailable, throttling, timeout, and malformed output map to structured errors', async () => {
+test('Groq missing key, invalid key, rate limit, timeout, model unavailable, invalid response, and malformed JSON map cleanly', async () => {
   await assert.rejects(
     () =>
-      invokeBedrockConverse({
+      invokeGroqChat({
         systemPrompt: 'sys',
         userPrompt: 'usr',
-        env: { GIFT_GENIE_ENABLED: 'false' },
+        env: { GROQ_API_KEY: '', GROQ_MODEL: 'llama-3.3-70b-versatile' },
       }),
-    (err) => err instanceof BedrockServiceError && err.code === 'BEDROCK_NOT_CONFIGURED',
+    (err) => err instanceof GroqServiceError && err.code === 'GROQ_API_KEY_MISSING',
   );
 
-  assert.equal(mapBedrockError({ name: 'ThrottlingException' }).code, 'BEDROCK_THROTTLED');
-  assert.equal(mapBedrockError({ name: 'TimeoutError' }).code, 'AGENT_TIMEOUT');
-  assert.equal(
-    mapBedrockError({ name: 'ResourceNotFoundException' }).code,
-    'BEDROCK_MODEL_UNAVAILABLE',
+  await assert.rejects(
+    () =>
+      invokeGroqChat({
+        systemPrompt: 'sys',
+        userPrompt: 'usr',
+        env: { GROQ_API_KEY: 'gsk_test', GROQ_MODEL: '' },
+      }),
+    (err) => err instanceof GroqServiceError && err.code === 'GROQ_MODEL_MISSING',
+  );
+
+  assert.equal(mapGroqHttpError(401).code, 'GROQ_INVALID_API_KEY');
+  assert.equal(mapGroqHttpError(429).code, 'GROQ_RATE_LIMITED');
+  assert.equal(mapGroqHttpError(404, { error: { code: 'model_not_found' } }).code, 'GROQ_MODEL_UNAVAILABLE');
+
+  await assert.rejects(
+    () =>
+      invokeGroqChat({
+        systemPrompt: 'sys',
+        userPrompt: 'usr',
+        env: { GROQ_API_KEY: 'gsk_test', GROQ_MODEL: 'test-model' },
+        completionFn: async () => {
+          const err = new Error('Timed out');
+          err.name = 'TimeoutError';
+          throw err;
+        },
+      }),
+    (err) => err instanceof GroqServiceError && err.code === 'GROQ_TIMEOUT',
+  );
+
+  await assert.rejects(
+    () =>
+      invokeGroqChat({
+        systemPrompt: 'sys',
+        userPrompt: 'usr',
+        env: { GROQ_API_KEY: 'gsk_test', GROQ_MODEL: 'test-model' },
+        completionFn: async () => ({ choices: [] }),
+      }),
+    (err) => err instanceof GroqServiceError && err.code === 'INVALID_MODEL_RESPONSE',
   );
 
   await assert.rejects(
@@ -333,10 +379,8 @@ test('Bedrock unavailable, throttling, timeout, and malformed output map to stru
         budgetMax: 50,
         currency: 'USD',
         recipientSignals: { wishlist: [{ title: 'Tea' }] },
-        converseFn: async () => ({
-          output: { message: { content: [{ text: 'not valid json at all' }] } },
-        }),
+        completionFn: async () => makeGroqReply('not valid json at all'),
       }),
-    (err) => err instanceof BedrockServiceError && err.code === 'MALFORMED_MODEL_OUTPUT',
+    (err) => err instanceof GroqServiceError && err.code === 'MALFORMED_MODEL_OUTPUT',
   );
 });

@@ -58,7 +58,15 @@ export function areGiftNamesSimilar(a, b) {
   return overlap / unionSize >= 0.72;
 }
 
-export function validateGiftGenieRequest(body) {
+export function extractBearerToken(headers = {}) {
+  const rawAuth = headers.authorization || headers.Authorization || '';
+  const str = String(rawAuth).trim();
+  if (!str) return '';
+  const match = str.match(/^Bearer\s+(.+)$/i);
+  return (match ? match[1] : str).trim().toUpperCase();
+}
+
+export function validateGiftGenieRequest(body, headers = {}) {
   if (!body || typeof body !== 'object') {
     return { ok: false, statusCode: 400, code: 'INVALID_REQUEST', error: 'Request body must be a JSON object.' };
   }
@@ -67,7 +75,8 @@ export function validateGiftGenieRequest(body) {
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9-]/g, '');
-  const participantToken = String(body.participantToken || '').trim().toUpperCase();
+  const bearerToken = extractBearerToken(headers);
+  const participantToken = bearerToken || String(body.participantToken || '').trim().toUpperCase();
   const rawInstructions =
     body.additionalInstructions === undefined || body.additionalInstructions === null
       ? ''
@@ -76,8 +85,13 @@ export function validateGiftGenieRequest(body) {
   if (!eventCode || eventCode.length > 32) {
     return { ok: false, statusCode: 400, code: 'INVALID_EVENT_CODE', error: 'A valid eventCode is required.' };
   }
-  if (!participantToken || participantToken.length > 48) {
-    return { ok: false, statusCode: 401, code: 'UNAUTHORIZED_PARTICIPANT', error: 'A valid participantToken is required.' };
+  if (!participantToken || participantToken.length > 64) {
+    return {
+      ok: false,
+      statusCode: 401,
+      code: 'UNAUTHORIZED_PARTICIPANT',
+      error: 'Participant session is missing or expired. Please authenticate to continue.',
+    };
   }
   if (rawInstructions.length > MAX_INSTRUCTIONS_LENGTH) {
     return {
@@ -157,10 +171,19 @@ export function validateRecipientProfile(data) {
   };
 }
 
+function parseNumericPrice(val) {
+  if (typeof val === 'number') return val;
+  if (typeof val === 'string') {
+    const cleaned = val.replace(/[^0-9.]/g, '');
+    return cleaned ? Number(cleaned) : NaN;
+  }
+  return NaN;
+}
+
 function normalizeCandidate(raw, expectedCurrency) {
   if (!raw || typeof raw !== 'object') return null;
-  const minPrice = Number(raw.estimated_min_price);
-  const maxPrice = Number(raw.estimated_max_price);
+  const minPrice = parseNumericPrice(raw.estimated_min_price);
+  const maxPrice = parseNumericPrice(raw.estimated_max_price);
 
   if (
     !isNonEmptyString(raw.gift_name) ||

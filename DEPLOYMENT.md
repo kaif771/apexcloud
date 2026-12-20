@@ -124,3 +124,23 @@ npm --prefix backend test
 npx tsc --noEmit
 npm run build
 ```
+
+---
+
+## 4. Gift Genie (GroqCloud + LangGraph) Configuration
+
+Gift Genie uses **GroqCloud** (`https://api.groq.com/openai/v1`) and **LangGraph.js** (`@langchain/langgraph`).
+
+1. Copy `backend/.env.example` and set:
+   ```bash
+   GROQ_API_KEY=your_groq_api_key
+   GROQ_MODEL=your_verified_free_tier_model_id
+   ```
+2. Verify available models on your Groq account before selecting `GROQ_MODEL`:
+   ```bash
+   curl -s https://api.groq.com/openai/v1/models -H "Authorization: Bearer $GROQ_API_KEY"
+   ```
+3. Run the optional live integration test locally (requires `GROQ_API_KEY` and `GROQ_MODEL`):
+   ```bash
+   node backend/tests/groqLive.manual.mjs
+   ```

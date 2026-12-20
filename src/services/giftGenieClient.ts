@@ -31,7 +31,7 @@ export interface GiftGenieApiResponse {
   recommendations: GiftGenieRecommendation[];
   overallMessage: string;
   budgetCompliant: boolean;
-  source: 'aws-bedrock-multi-agent' | 'demo-fallback';
+  source: 'groq-langgraph-multi-agent' | 'demo-fallback';
 }
 
 export class GiftGenieApiError extends Error {
@@ -46,15 +46,69 @@ export class GiftGenieApiError extends Error {
   }
 }
 
-export async function requestGiftGenieRecommendations(params: {
+const PARTICIPANT_SESSION_KEY = 'secret_santa_participant_session_v1';
+
+export interface ParticipantSession {
   eventCode: string;
-  participantToken: string;
+  token: string;
+}
+
+export function getActiveParticipantSession(): ParticipantSession | null {
+  try {
+    const raw = sessionStorage.getItem(PARTICIPANT_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ParticipantSession>;
+    if (!parsed?.eventCode || !parsed?.token) return null;
+    return {
+      eventCode: String(parsed.eventCode).trim().toUpperCase(),
+      token: String(parsed.token).trim().toUpperCase(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveParticipantSession(session: ParticipantSession): void {
+  try {
+    sessionStorage.setItem(
+      PARTICIPANT_SESSION_KEY,
+      JSON.stringify({
+        eventCode: session.eventCode.trim().toUpperCase(),
+        token: session.token.trim().toUpperCase(),
+      }),
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearActiveParticipantSession(): void {
+  try {
+    sessionStorage.removeItem(PARTICIPANT_SESSION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function requestGiftGenieRecommendations(params: {
+  eventCode?: string;
   additionalInstructions?: string;
 }): Promise<GiftGenieApiResponse> {
+  const session = getActiveParticipantSession();
+  const resolvedEventCode = (params.eventCode || session?.eventCode || '').trim().toUpperCase();
+
+  if (!session?.token || !resolvedEventCode) {
+    throw new GiftGenieApiError(
+      'UNAUTHORIZED_PARTICIPANT',
+      'Your participant session is missing or expired. Please sign in or open your exchange reveal to continue.',
+      401,
+    );
+  }
+
   if (!IS_LIVE_AWS) {
     throw new GiftGenieApiError(
-      'BEDROCK_NOT_CONFIGURED',
-      'Gift Genie AI is currently unavailable. Please try again later.',
+      'GROQ_BACKEND_OFFLINE',
+      'Live backend API URL (VITE_API_URL) is not configured for GroqCloud inference.',
       503,
     );
   }
@@ -63,10 +117,12 @@ export async function requestGiftGenieRecommendations(params: {
   try {
     res = await fetch(`${API_BASE_URL}/gift-genie/recommendations`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.token}`,
+      },
       body: JSON.stringify({
-        eventCode: params.eventCode.trim().toUpperCase(),
-        participantToken: params.participantToken.trim().toUpperCase(),
+        eventCode: resolvedEventCode,
         additionalInstructions: (params.additionalInstructions || '').trim(),
       }),
     });
@@ -80,7 +136,7 @@ export async function requestGiftGenieRecommendations(params: {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const code = String(data?.code || 'BEDROCK_UNAVAILABLE');
+    const code = String(data?.code || 'GROQ_UNAVAILABLE');
     const backendMsg = String(data?.error || '').trim();
 
     const userMessage =
@@ -91,7 +147,10 @@ export async function requestGiftGenieRecommendations(params: {
       code === 'GROUP_NOT_FOUND' ||
       code === 'INSUFFICIENT_RECOMMENDATIONS' ||
       code === 'INVALID_EVENT_CODE' ||
-      code === 'INSTRUCTIONS_TOO_LONG'
+      code === 'INSTRUCTIONS_TOO_LONG' ||
+      code === 'GROQ_RATE_LIMITED' ||
+      code === 'GROQ_API_KEY_MISSING' ||
+      code === 'GROQ_MODEL_MISSING'
         ? backendMsg || 'Unable to generate recommendations for this exchange.'
         : 'Gift Genie AI is currently unavailable. Please try again later.';
 
@@ -171,7 +230,7 @@ const FAVORITES_STORAGE_KEY = 'secret_santa_genie_favorites_v1';
 export interface SavedGenieFavorite extends GiftGenieRecommendation {
   savedAt: string;
   eventCode: string;
-  source: 'aws-bedrock-multi-agent' | 'demo-fallback';
+  source: 'groq-langgraph-multi-agent' | 'demo-fallback';
 }
 
 export function loadSavedGenieFavorites(): SavedGenieFavorite[] {
@@ -188,7 +247,7 @@ export function loadSavedGenieFavorites(): SavedGenieFavorite[] {
 export function toggleSavedGenieFavorite(
   item: GiftGenieRecommendation,
   eventCode: string,
-  source: 'aws-bedrock-multi-agent' | 'demo-fallback',
+  source: 'groq-langgraph-multi-agent' | 'demo-fallback',
 ): SavedGenieFavorite[] {
   const existing = loadSavedGenieFavorites();
   const idx = existing.findIndex(
